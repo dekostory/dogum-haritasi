@@ -284,7 +284,7 @@ function duzenleAc(id) {
 }
 
 // ---------------- danışan ekranı ----------------
-const SEKMELER = [["genel", "Genel"], ["evler", "Evler"], ["acilar", "Açılar"], ["transit", "Transit"], ["yorum", "Yorumlar"], ["takip", "Takip"], ["yillik", "Yıllık"], ["rapor", "Rapor"]];
+const SEKMELER = [["genel", "Genel"], ["evler", "Evler"], ["acilar", "Açılar"], ["transit", "Transit"], ["yorum", "Yorumlar"], ["final", "✦ Final"], ["takip", "Takip"], ["yillik", "Yıllık"], ["rapor", "Rapor"]];
 function musteriEkrani(id, sekme) {
   const m = musteri(id), k = m.harita.kisi, ar = (m.takip || {}).arsiv;
   ANA.innerHTML = `
@@ -298,7 +298,7 @@ function musteriEkrani(id, sekme) {
     <div class="muted" style="margin-top:6px">${e(k.tarih)} · ${e(k.saat)} · ${e(k.yer)} <span class="durum">(UTC+${e(m.harita.utc_ofset.replace(/:00$/, ""))})</span> · <span class="rozet">${e(PAKET_AD[k.paket])}</span>${ar ? ' <span class="rozet" style="color:var(--muted)">Arşivde</span>' : ""}</div>
     <div class="sekmeler">${SEKMELER.map(([s, a]) => `<button class="${s === sekme ? "on" : ""}" onclick="location.hash='#m/${e(id)}/${s}'">${a}</button>`).join("")}</div>
     <div id="ic"></div>`;
-  ({ genel: sGenel, evler: sEvler, acilar: sAcilar, transit: sTransit, yorum: sYorum, takip: sTakip, yillik: sYillik, rapor: sRapor }[sekme] || sGenel)(m);
+  ({ genel: sGenel, evler: sEvler, acilar: sAcilar, transit: sTransit, yorum: sYorum, final: sFinal, takip: sTakip, yillik: sYillik, rapor: sRapor }[sekme] || sGenel)(m);
 }
 function arsivle(id, durum) {
   const m = musteri(id); m.takip = m.takip || {}; m.takip.arsiv = durum; m.takip.arsiv_tarihi = durum ? bugunTR() : "";
@@ -338,10 +338,33 @@ function sEvler(m) {
 }
 function sAcilar(m) {
   const renk = { uyumlu: "var(--blue)", zor: "var(--red)", "nötr": "var(--gold)" };
-  $("#ic").innerHTML = `<div class="card"><table><tr><th>Açı</th><th>Tür</th><th>Orb</th></tr>
-    ${m.harita.acilar.map(a => `<tr><td class="k">${a.a_sembol} ${e(a.a)} ${a.aci_sembol} ${a.b_sembol} ${e(a.b)}<div class="durum">${e(a.aci)}</div></td>
-    <td style="color:${renk[a.tur]}">${e(a.tur)}</td><td>${a.orb}°</td></tr>`).join("")}</table>
-    <div class="durum" style="margin-top:10px">Önem sırasına göre (kişisel noktalar ve dar orb önce). Raporda ilk 5 açı yorumlanır.</div></div>`;
+  const tur = { uyumlu: "uyumlu", zor: "zorlayıcı", "nötr": "nötr" };
+  const h = m.harita, Y = h.acilar.map(a => Derin.aciYorumu(h, a));
+  $("#ic").innerHTML = `<p class="muted" style="margin-bottom:14px;line-height:1.6">Açılar önem sırasıyla (kişisel noktalar ve dar orb önce). Her yorum, iki gezegenin anlamı, açının türü ve gezegenlerin oturduğu evlerle gündelik dilde hazırlanır. Raporda ilk 5 açı yer alır; metinlerini Yorumlar sekmesinden düzenleyebilirsin.</p>
+    <div class="grid g2">${h.acilar.map((a, i) => `<div class="card">
+      <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span style="font-size:17px">${a.a_sembol} ${e(a.a)} ${a.aci_sembol} ${a.b_sembol} ${e(a.b)}</span>
+        <span class="durum" style="margin-left:auto;color:${renk[a.tur]}">${e(a.aci)} · ${tur[a.tur] || e(a.tur)} · ${a.orb}°</span></div>
+      ${i < 5 ? '<div class="durum" style="color:var(--gold);margin-top:2px">Raporda</div>' : ""}
+      <div class="ev-yorum">${e(Y[i]).split("\n\n").map(x => `<p>${x}</p>`).join("")}</div>
+      <button class="btn ev-kopya" data-i="${i}">Kopyala</button></div>`).join("")}</div>`;
+  $("#ic").querySelectorAll(".ev-kopya").forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(Y[+b.dataset.i]); tost("Açı yorumu kopyalandı"); } catch { tost("Kopyalanamadı"); }
+  });
+}
+function sFinal(m) {
+  const y = m.yorumlar, kayitli = !!(y.final && y.final.trim()), metin = kayitli ? y.final : Derin.finalYorum(m.harita);
+  const goster = metin.split("\n\n").map(p => p.trim()).filter(Boolean)
+    .map(p => p.startsWith("## ") ? `<h3 style="margin:18px 0 6px;color:var(--gold)">${e(p.slice(3))}</h3>` : `<p>${e(p)}</p>`).join("");
+  $("#ic").innerHTML = `<div class="bilgi" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span style="flex:1;min-width:220px">${kayitli ? "Bu metin rapora girer. Düzenlemek için Yorumlar sekmesindeki “Final yorum” alanını kullan." : "Önizleme: henüz kaydedilmedi. “Rapora kaydet” dersen rapordaki final bölümüne girer ve düzenleyebilirsin."}</span>
+      ${kayitli ? `<button class="btn k" id="fn-yeni">↻ Yeniden üret</button><button class="btn k" id="fn-duz">✏️ Düzenle</button>` : `<button class="btn" id="fn-kaydet">Rapora kaydet</button>`}
+      <button class="btn k" id="fn-kopya">Kopyala</button></div>
+    <div class="card ev-yorum" style="border-top:1px solid var(--line);margin-top:0;font-size:15px">${goster}</div>`;
+  const kaydetFinal = () => { const mm = musteri(m.id); mm.yorumlar.final = Derin.finalYorum(mm.harita); kaydet(mm); musteriEkrani(m.id, "final"); tost("Final yorum kaydedildi"); };
+  if ($("#fn-kaydet")) $("#fn-kaydet").onclick = kaydetFinal;
+  if ($("#fn-yeni")) $("#fn-yeni").onclick = () => { if (confirm("Kayıtlı final yorumun (yaptığın düzeltmeler dahil) yeniden üretilen metinle değiştirilecek. Devam edilsin mi?")) kaydetFinal(); };
+  if ($("#fn-duz")) $("#fn-duz").onclick = () => { musteriEkrani(m.id, "yorum"); setTimeout(() => { const x = $("#a-final"); if (x) x.scrollIntoView({ behavior: "smooth" }); }, 60); };
+  $("#fn-kopya").onclick = async () => { try { await navigator.clipboard.writeText(metin.replace(/^## /gm, "")); tost("Final yorum kopyalandı"); } catch { tost("Kopyalanamadı"); } };
 }
 function sTransit(m) {
   const tr = m.harita.transitler || [];
@@ -357,7 +380,7 @@ function sTransit(m) {
 const ALANLAR = [["hosgeldin", "Hoş geldin"], ["gunes", "☉ Güneş"], ["ay", "☽ Ay"], ["yukselen", "↑ Yükselen"], ["merkur", "☿ Merkür"], ["venus", "♀ Venüs"],
   ["mars", "♂ Mars"], ["jupiter", "♃ Jüpiter"], ["saturn", "♄ Satürn"], ["uranus", "♅ Uranüs"], ["neptun", "♆ Neptün"], ["pluton", "♇ Plüton"],
   ["element_yorumu", "Element dengesi"], ["evler_yorumu", "Evler"], ["acilar", "Açılar"], ["iliskiler", "♡ İlişkiler"], ["kariyer", "◈ Kariyer"],
-  ["yasam_yolu", "☊ Yaşam yolu"], ["guclu_yonler", "Güçlü yönler"], ["gelisim_alanlari", "Gelişim alanları"], ["transitler", "Dönemler (Premium)"], ["kapanis", "Kapanış"]];
+  ["yasam_yolu", "☊ Yaşam yolu"], ["guclu_yonler", "Güçlü yönler"], ["gelisim_alanlari", "Gelişim alanları"], ["transitler", "Dönemler (Premium)"], ["final", "✦ Final yorum"], ["kapanis", "Kapanış"]];
 let yzTmr;
 function sYorum(m) {
   const y = m.yorumlar, ip = Yorum.V.IPUCU;
@@ -368,7 +391,7 @@ function sYorum(m) {
     if (k === "acilar") ic = (y.acilar || []).map((x, i) => `<div style="margin-bottom:10px"><div class="durum" style="margin-bottom:4px;color:var(--ink)">${e(x.aci)}</div>${ta(`acilar.${i}.yorum`, x.yorum, ip.aci, 3)}</div>`).join("");
     else if (k === "transitler") ic = y.transitler.map((x, i) => `<div style="margin-bottom:10px"><div class="durum" style="margin-bottom:4px;color:var(--ink)">${e(x.donem)} · ${e(x.hareket)}</div>${ta(`transitler.${i}.anlam`, x.anlam, "Bu dönemin anlamı", 2)}</div>`).join("");
     else if (k === "guclu_yonler" || k === "gelisim_alanlari") ic = (y[k] || []).map((x, i) => `<input data-yol="${k}.${i}" value="${e(x)}" style="margin-bottom:6px">`).join("");
-    else ic = ta(k, y[k], ip[k], k === "hosgeldin" || k === "kapanis" ? 4 : 6);
+    else ic = ta(k, y[k], ip[k], k === "hosgeldin" || k === "kapanis" ? 4 : k === "final" ? 18 : 6);
     return `<div class="card alan" id="a-${k}"><div class="bas"><b>${a}</b><span class="sp"></span><button class="btn k" onclick="taslak('${e(m.id)}','${k}')">↻ Taslak</button></div>${ic}</div>`;
   };
   $("#ic").innerHTML = `

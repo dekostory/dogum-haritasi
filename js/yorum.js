@@ -17,7 +17,7 @@
       jupiter: "", saturn: "", uranus: "", neptun: "", pluton: "", element_yorumu: "", evler_yorumu: "",
       acilar: h.acilar.slice(0, 5).map(a => ({ aci: `${a.a} ${a.aci} ${a.b}`, yorum: "" })),
       iliskiler: "", kariyer: "", yasam_yolu: "", guclu_yonler: ["", "", "", ""], gelisim_alanlari: ["", "", "", ""],
-      transitler: tr.map(t => ({ donem: t.donem, hareket: t.hareket, anlam: "" })), kapanis: "",
+      transitler: tr.map(t => ({ donem: t.donem, hareket: t.hareket, anlam: "" })), final: "", kapanis: "",
     };
   }
 
@@ -91,8 +91,9 @@
     const detay = {}; h.acilar.forEach(a => detay[`${a.a} ${a.aci} ${a.b}`] = a);
     T.acilar = (y.acilar || []).map(a => {
       const d = detay[a.aci];
-      return { aci: a.aci, yorum: d ? `${_cap(KISA(d.a))} ile ${KISA(d.b)} ${V.ACI_ANLAM[d.aci]}` : "" };
+      return { aci: a.aci, yorum: d ? G.Derin.aciYorumu(h, d) : "" };
     });
+    T.final = G.Derin.finalYorum(h);
 
     const ven = _n(h, "venus");
     t = `Venüs ${B[ven.burc].loc}` + (ven.ev ? ` ve ${ven.ev}. evde` : "") + `: ilişkilerde ${B[ven.burc].ihtiyac} ararsın.`;

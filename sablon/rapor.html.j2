@@ -211,13 +211,15 @@
   {{ FOOT }}<div class="num">08</div>
 </section>
 
-{# ---------- 9 AÇILAR ---------- #}
-<section class="slide">
+{# ---------- 9 AÇILAR (3'erli sayfalar) ---------- #}
+{% set aci_sayfalari = acilar|batch(3)|list %}
+{% for grup in aci_sayfalari %}
+<section class="slide top">
   {{ STARS }}
   <div class="eyebrow">Gezegen Diyalogları</div>
-  <h2>Haritanda öne çıkan açılar</h2>
+  <h2>{% if loop.first %}Haritanda öne çıkan açılar{% else %}Öne çıkan açılar (devam){% endif %}</h2>
   <div class="stack">
-    {% for a in acilar %}
+    {% for a in grup %}
     <div class="card" style="padding:20px 26px">
       <div class="head" style="margin-bottom:6px"><h3 style="font-size:25px">{{ a.a_sembol }} {{ a.a }} {{ a.aci_sembol }} {{ a.b_sembol }} {{ a.b }}</h3>
         <span class="tag {{ a.tur }}" style="margin-left:auto">{{ a.aci }}</span></div>
@@ -225,9 +227,11 @@
     </div>
     {% endfor %}
   </div>
-  <p class="note">Uyumlu açılar doğal yeteneklerini, zorlayıcı açılar ise seni en çok geliştiren alanları gösterir. İkisi de değerlidir.</p>
-  {{ FOOT }}<div class="num">09</div>
+  {% if loop.last %}<p class="note">Uyumlu açılar doğal yeteneklerini, zorlayıcı açılar ise seni en çok geliştiren alanları gösterir. İkisi de değerlidir.</p>{% endif %}
+  {{ FOOT }}<div class="num">{{ '%02d'|format(9 + loop.index0) }}</div>
 </section>
+{% endfor %}
+{% set sayfa = 9 + aci_sayfalari|length %}
 
 {# ---------- 10 HAYAT ALANLARI ---------- #}
 <section class="slide">
@@ -239,8 +243,9 @@
     <div class="card"><div class="head"><span class="sym">◈</span><h3>Kariyer</h3><span class="pos">MC · 10. Ev · Satürn</span></div><div class="txt">{{ y.kariyer|metin(ipucu.kariyer) }}</div></div>
     <div class="card"><div class="head"><span class="sym">☊&#xFE0E;</span><h3>Yaşam Yolun</h3><span class="pos">{% if N.kdugum %}Kuzey Düğüm · {{ N.kdugum.burc }}{% if N.kdugum.ev %} · {{ N.kdugum.ev }}. ev{% endif %}{% endif %}</span></div><div class="txt">{{ y.yasam_yolu|metin(ipucu.yasam_yolu) }}</div></div>
   </div>
-  {{ FOOT }}<div class="num">10</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
+{% set sayfa = sayfa + 1 %}
 
 {# ---------- 11 GÜÇLÜ YÖNLER ---------- #}
 <section class="slide">
@@ -254,10 +259,9 @@
       <ul class="clean">{% for g in y.gelisim_alanlari %}<li>{% if g %}{{ g }}{% else %}<span class="hint">[Gelişim alanı]</span>{% endif %}</li>{% endfor %}</ul></div>
   </div>
   <p class="note">Gelişim alanları "eksik" değil, hayatın sana sunduğu büyüme davetleridir.</p>
-  {{ FOOT }}<div class="num">11</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
-
-{% set sayfa = 12 %}
+{% set sayfa = sayfa + 1 %}
 {# ---------- 12 TRANSİTLER (Premium) ---------- #}
 {% if y.paket == 'premium' and y.transitler %}
 <section class="slide">
@@ -270,10 +274,28 @@
     <tr><td class="k" style="font-size:15px">{{ t.donem }}</td><td><span style="color:var(--ink)">{{ t.hareket }}</span><br>{% if t.anlam %}{{ t.anlam }}{% else %}<span class="hint">[Bu dönemin anlamı]</span>{% endif %}</td></tr>
     {% endfor %}
   </table>
-  {{ FOOT }}<div class="num">12</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
-{% set sayfa = 13 %}
+{% set sayfa = sayfa + 1 %}
 {% endif %}
+
+{# ---------- FİNAL YORUM ---------- #}
+{% set final_sayfa = y.final|final_sayfalar %}
+{% for sf in final_sayfa %}
+<section class="slide top">
+  {{ STARS }}
+  <div class="eyebrow">Hepsini Bir Araya Getirince</div>
+  <h2>{% if loop.first %}Final yorumun{% else %}Final yorumun (devam){% endif %}</h2>
+  <div class="stack">
+    {% for b in sf %}
+    <div>{% if b.baslik %}<h3 style="margin-bottom:8px">{{ b.baslik }}</h3>{% endif %}
+      <div class="txt">{% for p in b.paragraflar %}<p>{{ p }}</p>{% endfor %}</div></div>
+    {% endfor %}
+  </div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa + loop.index0) }}</div>
+</section>
+{% endfor %}
+{% set sayfa = sayfa + final_sayfa|length %}
 
 {# ---------- KAPANIŞ ---------- #}
 <section class="slide" style="align-items:center;text-align:center">

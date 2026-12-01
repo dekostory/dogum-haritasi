@@ -11,6 +11,7 @@
       if (!v || !String(v).trim()) return new nj.runtime.SafeString(`<p class="hint">[${esc(ipucu || "")}]</p>`);
       return new nj.runtime.SafeString(String(v).split("\n\n").map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join(""));
     });
+    env.addFilter("final_sayfalar", v => G.Derin.finalSayfalar(v || ""));
     env.addFilter("format", (fmt, ...a) => fmt.replace(/%0?(\d*)d/, (m, w) => String(a[0]).padStart(+w || 0, "0")));
     return env;
   }
