@@ -133,6 +133,9 @@ function yonlendir() {
   if (v === "sinastri") return sinastriListe();
   if (v === "s" && id && sinastriler()[id]) return sinastriEkrani(id, sekme || "genel");
   if (v === "basvurular") return basvuruEkrani();
+  if (v === "israpor") return isRaporuEkrani();
+  if (v === "kutuphane") return kutuphaneEkrani();
+  if (v === "saat") return saatEkrani(id);
   if (v === "m" && id && musteri(id)) return musteriEkrani(id, sekme || "genel");
   return listeEkrani();
 }
@@ -244,6 +247,7 @@ function formEkrani() {
     <div class="card" style="margin-top:18px">${formHtml(null)}
       <div style="display:flex;gap:10px;margin-top:18px;align-items:center"><button class="btn p" id="f-git">✨ Haritayı hesapla</button><span class="durum" id="f-durum"></span></div></div>`;
   formBagla(null);
+  formOnDoldur();
   $("#f-git").onclick = () => {
     let g; try { g = formOku(); } catch (x) { return alert(x); }
     g.doldur = $("#f-doldur").checked;
@@ -309,7 +313,7 @@ function sGenel(m) {
   const toplam = Math.max(Object.values(h.elementler).reduce((a, b) => a + b, 0), 1);
   const SIRA = ["gunes", "ay", "merkur", "venus", "mars", "jupiter", "saturn", "uranus", "neptun", "pluton", "kdugum", "gdugum", "yukselen", "mc"];
   $("#ic").innerHTML = `
-    ${h.ay_aralik ? `<div class="uyari" style="margin-bottom:14px">Saat bilinmiyor: evler ve yükselen hesaplanmadı. Ay gün içinde ${e(h.ay_aralik.bas)} → ${e(h.ay_aralik.son)}${h.ay_aralik.burc_degisiyor ? " — <b>burç değiştiriyor!</b>" : "."}</div>` : ""}
+    ${h.ay_aralik ? `<div class="uyari" style="margin-bottom:14px">Saat bilinmiyor: evler ve yükselen hesaplanmadı. Ay gün içinde ${e(h.ay_aralik.bas)} → ${e(h.ay_aralik.son)}${h.ay_aralik.burc_degisiyor ? " — <b>burç değiştiriyor!</b>" : "."} <a class="btn k" style="margin-left:6px" href="#saat/${e(m.id)}">🕰 Saati bul</a></div>` : ""}
     <div class="ust3">${[["gunes", "Güneş"], ["ay", "Ay"], ["yukselen", "Yükselen"]].map(([kk, a]) => { const n = N[kk];
       return `<div class="card"><div class="s">${kk === "yukselen" ? "↑" : n.sembol}</div><div class="b">${n ? e(n.burc) : "—"}</div><div class="e">${a}${n && n.ev && kk !== "yukselen" ? ` · ${n.ev}. ev` : ""}</div></div>`; }).join("")}</div>
     <div class="grid g2" style="margin-top:14px">
@@ -352,7 +356,7 @@ function sAcilar(m) {
   });
 }
 function sFinal(m) {
-  const y = m.yorumlar, kayitli = !!(y.final && y.final.trim()), metin = kayitli ? y.final : Derin.finalYorum(m.harita);
+  const y = m.yorumlar, kayitli = !!(y.final && y.final.trim()), metin = kayitli ? y.final : Yorum.finalTaslak(m.harita, y, Yorum.notlarBirlesik(y, m.notlar));
   const goster = metin.split("\n\n").map(p => p.trim()).filter(Boolean)
     .map(p => p.startsWith("## ") ? `<h3 style="margin:18px 0 6px;color:var(--gold)">${e(p.slice(3))}</h3>` : `<p>${e(p)}</p>`).join("");
   $("#ic").innerHTML = `<div class="bilgi" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -360,7 +364,7 @@ function sFinal(m) {
       ${kayitli ? `<button class="btn k" id="fn-yeni">↻ Yeniden üret</button><button class="btn k" id="fn-duz">✏️ Düzenle</button>` : `<button class="btn" id="fn-kaydet">Rapora kaydet</button>`}
       <button class="btn k" id="fn-kopya">Kopyala</button></div>
     <div class="card ev-yorum" style="border-top:1px solid var(--line);margin-top:0;font-size:15px">${goster}</div>`;
-  const kaydetFinal = () => { const mm = musteri(m.id); mm.yorumlar.final = Derin.finalYorum(mm.harita); kaydet(mm); musteriEkrani(m.id, "final"); tost("Final yorum kaydedildi"); };
+  const kaydetFinal = () => { const mm = musteri(m.id); mm.yorumlar.final = Yorum.finalTaslak(mm.harita, mm.yorumlar, Yorum.notlarBirlesik(mm.yorumlar, mm.notlar)); kaydet(mm); musteriEkrani(m.id, "final"); tost("Final yorum kaydedildi"); };
   if ($("#fn-kaydet")) $("#fn-kaydet").onclick = kaydetFinal;
   if ($("#fn-yeni")) $("#fn-yeni").onclick = () => { if (confirm("Kayıtlı final yorumun (yaptığın düzeltmeler dahil) yeniden üretilen metinle değiştirilecek. Devam edilsin mi?")) kaydetFinal(); };
   if ($("#fn-duz")) $("#fn-duz").onclick = () => { musteriEkrani(m.id, "yorum"); setTimeout(() => { const x = $("#a-final"); if (x) x.scrollIntoView({ behavior: "smooth" }); }, 60); };
@@ -388,10 +392,10 @@ function sYorum(m) {
   const blok = ([k, a]) => {
     if (k === "transitler" && !(y.transitler || []).length) return "";
     let ic;
-    if (k === "acilar") ic = (y.acilar || []).map((x, i) => `<div style="margin-bottom:10px"><div class="durum" style="margin-bottom:4px;color:var(--ink)">${e(x.aci)}</div>${ta(`acilar.${i}.yorum`, x.yorum, ip.aci, 3)}</div>`).join("");
+    if (k === "acilar") ic = (y.acilar || []).map((x, i) => `<div style="margin-bottom:10px"><div class="durum" style="margin-bottom:4px;color:var(--ink)">${e(x.aci)}</div>${ta(`acilar.${i}.yorum`, x.yorum, ip.aci, 3)}${kutuphaneButon(m, "acilar", `acilar.${i}.yorum`, x.aci)}</div>`).join("");
     else if (k === "transitler") ic = y.transitler.map((x, i) => `<div style="margin-bottom:10px"><div class="durum" style="margin-bottom:4px;color:var(--ink)">${e(x.donem)} · ${e(x.hareket)}</div>${ta(`transitler.${i}.anlam`, x.anlam, "Bu dönemin anlamı", 2)}</div>`).join("");
     else if (k === "guclu_yonler" || k === "gelisim_alanlari") ic = (y[k] || []).map((x, i) => `<input data-yol="${k}.${i}" value="${e(x)}" style="margin-bottom:6px">`).join("");
-    else ic = ta(k, y[k], ip[k], k === "hosgeldin" || k === "kapanis" ? 4 : k === "final" ? 18 : 6);
+    else ic = ta(k, y[k], ip[k], k === "hosgeldin" || k === "kapanis" ? 4 : k === "final" ? 18 : 6) + (KUT_ALAN.includes(k) ? kutuphaneButon(m, k, k) : "");
     return `<div class="card alan" id="a-${k}"><div class="bas"><b>${a}</b><span class="sp"></span><button class="btn k" onclick="taslak('${e(m.id)}','${k}')">↻ Taslak</button></div>${ic}</div>`;
   };
   $("#ic").innerHTML = `
@@ -408,7 +412,8 @@ function sYorum(m) {
     let o = mm.yorumlar; for (let i = 0; i < p.length - 1; i++) o = o[isNaN(p[i]) ? p[i] : +p[i]];
     o[isNaN(p[p.length - 1]) ? p[p.length - 1] : +p[p.length - 1]] = ev.target.value;
     $("#yz-durum").textContent = "…"; clearTimeout(yzTmr);
-    yzTmr = setTimeout(() => { kaydet(mm); $("#yz-durum").textContent = "✓ kaydedildi"; }, 500);
+    (sYorum.degisen = sYorum.degisen || new Set()).add(yol);
+    yzTmr = setTimeout(() => { kaydet(mm); try { kutuphaneOgren(mm, sYorum.degisen); } catch (x) { console.error(x); } sYorum.degisen = new Set(); $("#yz-durum").textContent = "✓ kaydedildi"; }, 500);
   });
 }
 function taslak(id, alan) {
@@ -416,11 +421,11 @@ function taslak(id, alan) {
   const dolu = alan === "acilar" ? m.yorumlar.acilar.some(a => a.yorum) : alan === "transitler" ? m.yorumlar.transitler.some(t => t.anlam)
     : Array.isArray(m.yorumlar[alan]) ? m.yorumlar[alan].some(Boolean) : !!m.yorumlar[alan];
   if (dolu && !confirm("Bu bölümdeki metnin taslakla değiştirilecek. Devam edilsin mi?")) return;
-  Yorum.uygula(m.harita, m.yorumlar, alan, true); kaydet(m);
+  Yorum.uygula(m.harita, m.yorumlar, alan, true, Yorum.notlarBirlesik(m.yorumlar, m.notlar)); kaydet(m);
   const sc = window.scrollY; musteriEkrani(id, "yorum"); window.scrollTo(0, sc); tost("Taslak yazıldı");
 }
 function bosDoldur(id) {
-  const m = musteri(id); Yorum.uygula(m.harita, m.yorumlar, null, false); kaydet(m); musteriEkrani(id, "yorum"); tost("Boş bölümler dolduruldu");
+  const m = musteri(id); Yorum.uygula(m.harita, m.yorumlar, null, false, Yorum.notlarBirlesik(m.yorumlar, m.notlar)); kaydet(m); musteriEkrani(id, "yorum"); tost("Boş bölümler dolduruldu");
 }
 function sTakip(m) {
   const t = { telefon: "", eposta: "", instagram: "", ucret: "", odeme: "bekliyor", gorusme: "", durum: "basvuru", kaynak: "", gecmis: [], ...(m.takip || {}) };
@@ -441,6 +446,7 @@ function sTakip(m) {
   <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center"><button class="btn p" id="tk-kaydet">Kaydet</button>
     ${tel ? `<a class="btn" href="https://wa.me/${tel}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ""}
     ${t.eposta ? `<a class="btn" href="mailto:${e(t.eposta)}">✉️ E-posta</a>` : ""}<span class="durum">${t.odeme_tarihi ? `Ödeme alındı: ${e(t.odeme_tarihi)}` : ""}</span></div>
+  ${mesajButonlari(m)}
   ${t.gecmis.length ? `<div class="durum" style="margin-top:14px">${t.gecmis.slice().reverse().map(g => `${e(g.zaman)} · ${e(DURUM_AD[g.durum] || g.durum)}`).join("<br>")}</div>` : ""}</div>`;
   let ntTmr; $("#tk-notlar").addEventListener("input", () => { clearTimeout(ntTmr); ntTmr = setTimeout(() => { const mm = musteri(m.id); mm.notlar = $("#tk-notlar").value; kaydet(mm); }, 800); });
   $("#tk-kaydet").onclick = () => {
@@ -474,6 +480,10 @@ function sRapor(m) {
     ${k.kosel.length ? `<div class="uyari" style="margin-bottom:12px">Köşeli parantez içinde kalmış metin var: ${k.kosel.map(e).join(", ")}</div>` : ""}
     ${!mk.ad ? `<div class="uyari" style="margin-bottom:12px">Marka adı girilmemiş; raporun alt bilgisi boş kalacak. <a href="#ayarlar">Ayarlar</a></div>` : ""}
     ${raporIslemHtml("rapor", m.id)}</div>
+    <div class="card" style="margin-top:14px"><h3>⚡ Kısa rapor (4–6 sayfa)</h3>
+      <p class="muted" style="margin:8px 0 12px;line-height:1.6">Kapak, harita, final yorum ve kapanış. Temel paket ya da hızlı talepler için sade bir PDF.
+        Final yorumu yazılmamışsa otomatik hazırlanır (görüşme notların varsa o konular öne çıkar).</p>
+      ${raporIslemHtml("kisa", m.id)}</div>
     <div class="card" style="margin-top:14px"><h3>🔗 Danışana rapor linki</h3>
       <p class="muted" style="margin:8px 0 12px;line-height:1.6">PDF yerine telefonda rahat okunan bir sayfa. Rapor linkin içinde şifreli taşınır; hiçbir sunucuya kaydedilmez.
         İstersen bir şifre koy, şifreyi danışana ayrıca söyle.</p>
@@ -486,7 +496,7 @@ function raporAc(id) {
   if (!w) return alert("Tarayıcı yeni sekmeyi engelledi. Bu site için açılır pencerelere izin ver.");
   const cubuk = `<style>@media print{#yaz{display:none!important}}</style><div id="yaz" style="position:fixed;right:16px;top:16px;z-index:9;display:flex;gap:8px">
     <button onclick="window.print()" style="font:600 15px Inter,Arial;background:#d8b46a;color:#1a1630;border:0;border-radius:10px;padding:12px 18px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.5)">🖨 PDF olarak kaydet</button></div>`;
-  let html = Rapor.html(SABLON, m.harita, m.yorumlar, marka());
+  let html = Rapor.html(SABLON, m.harita, m.yorumlar, marka(), { notlar: Yorum.notlarBirlesik(m.yorumlar, m.notlar) });
   html = html.replace("</body>", cubuk + "</body>").replace(/<title>[^<]*<\/title>/, `<title>${e(slug(m.harita.kisi.ad))}-dogum-haritasi-raporu</title>`);
   w.document.open(); w.document.write(html); w.document.close();
 }
@@ -501,6 +511,8 @@ function ayarlarEkrani() {
       <div><label>Marka adı</label><input id="mk-ad" value="${e(mk.ad)}"></div><div><label>Instagram</label><input id="mk-instagram" value="${e(mk.instagram)}"></div>
       <div><label>WhatsApp</label><input id="mk-whatsapp" value="${e(mk.whatsapp)}"></div><div><label>E-posta</label><input id="mk-eposta" value="${e(mk.eposta)}"></div></div>
       <button class="btn p" style="margin-top:14px" onclick="markaKaydet()">Kaydet</button></div>
+    ${mesajKart()}
+    <div class="card"><h3 style="margin-bottom:6px">✍️ Yorum kütüphanem</h3><p class="durum" style="margin-bottom:10px;line-height:1.6">Taslakları kendi dilinle yeniden yazdığında metinlerin otomatik biriktirilir ve benzer haritalarda önerilir.</p><a class="btn" href="#kutuphane">Kütüphaneyi aç (${jOku("dh.kutuphane", []).length})</a></div>
     <div class="card" id="senkron-kart"></div>
     <div class="card" id="basvuru-kart"></div>
     <div class="card"><h3 style="margin-bottom:8px">Yedek ve Mac ile aktarım</h3>
@@ -517,7 +529,7 @@ function ayarlarEkrani() {
       ${t ? `<button class="btn tehlike" style="margin-top:12px" onclick="hepsiniSil()">Bu cihazdaki tüm danışanları sil</button>` : ""}</div>
   </div>`;
 }
-function markaKaydet() { const m = {}; ["ad", "instagram", "whatsapp", "eposta"].forEach(a => m[a] = $("#mk-" + a).value.trim()); m.guncelleme = new Date().toISOString(); jYaz(MARKA, m); senkronZamanla(); tost("Kaydedildi"); }
+function markaKaydet() { const m = { ...jOku(MARKA, {}) }; ["ad", "instagram", "whatsapp", "eposta"].forEach(a => m[a] = $("#mk-" + a).value.trim()); m.guncelleme = new Date().toISOString(); jYaz(MARKA, m); senkronZamanla(); tost("Kaydedildi"); }
 function yedekIndir() {
   const veri = { tur: "dogum-haritasi-yedek", surum: 2, tarih: new Date().toISOString(), kaynak: "canli", marka: marka(), musteriler: Object.values(tumu()),
                  sinastriler: Object.values(sinastriler()), silinenler: jOku(SILINEN, {}) };

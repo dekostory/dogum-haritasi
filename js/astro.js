@@ -205,5 +205,65 @@
     return donemler.sort((a, b) => (a.bas < b.bas ? -1 : a.bas > b.bas ? 1 : 0));
   }
 
-  G.Astro = { BURCLAR, BURC_SEMBOL, ELEMENT, NITELIK, ACILAR, EV_ALANLARI, harita_hesapla, aci_listesi, transitler, derece_str, aci_farki, burc_index, ev_bul };
+
+  // ---- ilerletilmiş harita (ikincil progresyon) — arac/astro.py progresyon ile aynı yöntem ----
+  const YIL = 365.2422, GUN = 86400000;
+  const boylamMs = (govde, ms) => ekliptikBoylam(govde, zaman(ms));
+  function progresyon(h, tarihIso) {
+    const dogum = Date.parse(h.yerel_zaman), hedef = Date.parse((tarihIso || new Date().toISOString().slice(0, 10)) + "T12:00:00Z");
+    const cusps = h.evler ? h.evler.map(e => e.boylam) : null;
+    const pms = ms => dogum + (ms - dogum) / YIL;
+    const bi = (govde, ms) => burc_index(boylamMs(govde, pms(ms)));
+    function gecisBul(govde, bas, adim, adet) {
+      const b0 = bi(govde, bas); let onceki = bas;
+      for (let i = 1; i <= adet; i++) {
+        const ms = bas + adim * i * GUN;
+        if (bi(govde, ms) !== b0) {
+          let a = onceki, b = ms;
+          while ((b - a) / GUN > 1) { const m = a + (b - a) / 2; if (bi(govde, m) === b0) a = m; else b = m; }
+          return b;
+        }
+        onceki = ms;
+      }
+      return null;
+    }
+    const kayit = (govde, ms) => { const l = boylamMs(govde, pms(ms)), b = burc_index(l);
+      return { boylam: Math.round(l * 1e4) / 1e4, burc: BURCLAR[b], derece: derece_str(l), ev: cusps ? ev_bul(l, cusps) : null }; };
+    const out = { tarih: isoGun(hedef), gunes: kayit("Sun", hedef), ay: kayit("Moon", hedef), ay_gecisleri: [] };
+    let d = hedef;
+    for (let k = 0; k < 2; k++) {
+      const g = gecisBul("Moon", d, 15, 80);
+      if (!g || (g - hedef) / GUN > 36 * 30.5) break;
+      out.ay_gecisleri.push({ tarih: isoGun(g), burc: BURCLAR[bi("Moon", g + GUN)] });
+      d = g + 2 * GUN;
+    }
+    const g = gecisBul("Sun", hedef, 60, 6 * 35);
+    if (g) { out.gunes.sonraki_gecis = isoGun(g); out.gunes.sonraki_burc = BURCLAR[bi("Sun", g + GUN)]; }
+    const gs = bi("Sun", hedef);
+    for (let i = 1; i < 6 * 35; i++) {
+      const ms = hedef - 60 * i * GUN;
+      if (ms <= dogum) break;
+      if (bi("Sun", ms) !== gs) { out.gunes.onceki_gecis = isoGun(ms + 30 * GUN); break; }
+    }
+    return out;
+  }
+  // ---- yavaş gezegenlerin ev girişleri ----
+  function yavasTablo(basIso, gun = 45) {
+    const b0 = Date.parse(basIso + "T12:00:00Z"), t = [];
+    for (let g = 0; g <= gun; g++) { const ms = b0 + g * GUN, l = {}; for (const [tad, code] of TRANSIT_GEZ) l[tad] = boylamMs(code, ms); t.push([isoGun(ms), l]); }
+    return t;
+  }
+  function evGirisleri(h, tablo) {
+    if (!h.evler) return [];
+    const cusps = h.evler.map(e => e.boylam), out = [], gorulen = new Set();
+    for (let i = 1; i < tablo.length; i++) {
+      const [d, simdi] = tablo[i], once = tablo[i - 1][1];
+      for (const [tad, l] of Object.entries(simdi)) cusps.forEach((c, ci) => {
+        const r0 = ((once[tad] - c + 540) % 360) - 180, r1 = ((l - c + 540) % 360) - 180;
+        if (r0 < 0 && r1 >= 0 && Math.abs(r1 - r0) < 30 && !gorulen.has(tad + ci)) { gorulen.add(tad + ci); out.push({ transit: tad, ev: ci + 1, tarih: d }); }
+      });
+    }
+    return out;
+  }
+  G.Astro = { progresyon, yavasTablo, evGirisleri, boylamMs, zaman, norm, TRANSIT_GEZ, BURCLAR, BURC_SEMBOL, ELEMENT, NITELIK, ACILAR, EV_ALANLARI, harita_hesapla, aci_listesi, transitler, derece_str, aci_farki, burc_index, ev_bul };
 })(typeof window !== "undefined" ? window : globalThis);

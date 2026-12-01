@@ -47,6 +47,7 @@
     };
     const yeni = (a, b) => ((a || {}).guncelleme || "") > ((b || {}).guncelleme || "") ? a : (b || a);
     return { surum: 2, musteriler: kume(L.musteriler, R.musteriler, ""), sinastriler: kume(L.sinastriler, R.sinastriler, "s:"),
+             kutuphane: kume(L.kutuphane, R.kutuphane, "k:"),
              silinenler: sil, marka: yeni(L.marka, R.marka) || {}, basvuru: yeni(L.basvuru, R.basvuru) || null };
   }
 

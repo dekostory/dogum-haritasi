@@ -11,13 +11,15 @@ const sitekok = () => location.href.replace(/[#?].*$/, "").replace(/[^/]*$/, "")
 /* =================== EŞİTLEME =================== */
 let snTmr = null, snPeriyot = null;
 function yerelOku() {
-  return { musteriler: tumu(), sinastriler: sinastriler(), silinenler: jOku(SILINEN, {}), marka: jOku(MARKA, {}), basvuru: jOku(BASVURU, null) };
+  return { musteriler: tumu(), sinastriler: sinastriler(), silinenler: jOku(SILINEN, {}), marka: jOku(MARKA, {}), basvuru: jOku(BASVURU, null),
+           kutuphane: Object.fromEntries(jOku("dh.kutuphane", []).map(x => [x.id, x])) };
 }
 function yerelYaz(M) {
   const F = Senkron.birlestir(yerelOku(), M);  // eşitleme sürerken yapılan değişiklikler kaybolmasın
   jYaz(ANAHTAR, F.musteriler); jYaz(SINASTRI, F.sinastriler); jYaz(SILINEN, F.silinenler);
   if (F.marka && Object.keys(F.marka).length) jYaz(MARKA, F.marka);
   if (F.basvuru) jYaz(BASVURU, F.basvuru);
+  jYaz("dh.kutuphane", Object.values(F.kutuphane || {}));
 }
 function senkronIsaret(d, ipucu) {
   const x = $("#sn-durum"); if (!x) return;
@@ -113,11 +115,14 @@ function bugunEkrani() {
     </div>
     ${!t.length ? `<div class="bos">Henüz danışan yok. <a href="#yeni">İlk okumayı oluştur</a>${Senkron.kurulu() ? "" : " ya da Ayarlar'dan eşitlemeyi aç."}</div>` : ""}`;
   basvuruOzet();
+  try { bugunEk(); } catch (x) { console.error(x); }
 }
 
 /* =================== RAPOR İŞLEMLERİ (PDF / yazdır) =================== */
 async function raporHtmlUret(tur, id, yil) {
-  if (tur === "rapor") { const m = musteri(id); return [Rapor.html(SABLON, m.harita, m.yorumlar, marka()), `${slug(m.harita.kisi.ad)}-dogum-haritasi-raporu.pdf`]; }
+  if (tur === "rapor" || tur === "kisa") { const m = musteri(id), kisa = tur === "kisa";
+    return [Rapor.html(SABLON, m.harita, m.yorumlar, marka(), { kisa, notlar: Yorum.notlarBirlesik(m.yorumlar, m.notlar) }),
+      `${slug(m.harita.kisi.ad)}-dogum-haritasi-${kisa ? "kisa-raporu" : "raporu"}.pdf`]; }
   if (tur === "solar") { const m = musteri(id), x = m.yillik[yil]; return [Rapor.solarHtml(await sablon("solar"), x.harita, x.yorumlar, marka()), `${slug(m.harita.kisi.ad)}-${yil}-yillik-harita.pdf`]; }
   if (tur === "sinastri") {
     const x = sinastriler()[id], a = musteri(x.veri.a), b = musteri(x.veri.b);

@@ -56,6 +56,25 @@
     return p.filter(Boolean).join("\n\n");
   }
 
+  function raporEvleri(h, enCok = 6) {
+    if (!h.evler) return [];
+    const gez = new Set(Object.values(V().GEZ_AD));
+    const say = h.evler.map(ev => [ev.gezegenler.filter(g => gez.has(g.ad)).length, ev]);
+    const sec = say.filter(x => x[0] > 0).sort((a, b) => b[0] - a[0] || a[1].no - b[1].no).slice(0, enCok);
+    return sec.sort((a, b) => a[1].no - b[1].no).map(([, ev]) => ({ no: ev.no, alan: ev.alan, burc: ev.burc, burc_sembol: ev.burc_sembol,
+      gezegenler: ev.gezegenler, metin: evYorumu(h, ev) }));
+  }
+  function raporEvSayfalari(evler, kapasite = 38) {
+    const satir = e => 3 + e.metin.split("\n\n").reduce((t, p) => t + Math.ceil(p.length / 86) + 0.4, 0);
+    const sayfalar = []; let cur = [], dolu = 0;
+    for (const e of evler) {
+      const s = satir(e);
+      if (cur.length && (cur.length >= 2 || dolu + s > kapasite)) { sayfalar.push(cur); cur = []; dolu = 0; }
+      cur.push(e); dolu += s;
+    }
+    if (cur.length) sayfalar.push(cur);
+    return sayfalar;
+  }
   const evYorumlari = h => Object.fromEntries((h.evler || []).map(ev => [String(ev.no), evYorumu(h, ev)]));
-  G.Evler = { evYorumu, evYorumlari };
+  G.Evler = { evYorumu, evYorumlari, raporEvleri, raporEvSayfalari };
 })(typeof window !== "undefined" ? window : globalThis);

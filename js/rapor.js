@@ -24,12 +24,14 @@
   const SIRA = ["gunes", "ay", "merkur", "venus", "mars", "jupiter", "saturn", "uranus", "neptun", "pluton", "kdugum", "yukselen", "mc"];
   const Nmap = h => Object.fromEntries(h.noktalar.map(n => [n.anahtar, n]));
 
-  function html(sablon, h, y, marka) {
+  function html(sablon, h, y, marka, ops = {}) {
     const N = Nmap(h);
+    if (!String(y.final || "").trim()) y = { ...y, final: G.Yorum.finalTaslak(h, y, ops.notlar) };  // final yazılmamışsa otomatik (kaydedilmez)
     const detay = {}; h.acilar.forEach(a => detay[`${a.a} ${a.aci} ${a.b}`] = a);
     const acilar = (y.acilar || []).slice(0, 5).filter(a => detay[a.aci]).map(a => ({ ...detay[a.aci], yorum: a.yorum || "" }));
     return isle(sablon, {
       h, y, kisi: h.kisi, N, tablo: SIRA.filter(s => N[s]).map(s => N[s]), acilar, marka, ipucu: G.Yorum.V.IPUCU,
+      kisa: !!ops.kisa, ev_sayfalari: ops.kisa ? [] : G.Evler.raporEvSayfalari(G.Evler.raporEvleri(h)),
       toplam: Math.max(Object.values(h.elementler).reduce((a, b) => a + b, 0), 1),
       cark: S(G.Cark.svg(h, 620)), cark_kucuk: S(G.Cark.svg(h, 420)),
     });

@@ -66,6 +66,7 @@
 {% set STARS %}<svg class="stars" width="900" height="1273"><rect width="900" height="1273" fill="url(#st)"/></svg>{% endset %}
 {% set FOOT %}<div class="brand">{{ marka.ad }}</div>{% endset %}
 
+{% set sayfa = 2 %}
 {# ---------- 1 KAPAK ---------- #}
 <section class="slide">
   {{ STARS }}
@@ -83,6 +84,7 @@
   {{ FOOT }}
 </section>
 
+{% if not kisa %}
 {# ---------- 2 HOŞ GELDİN ---------- #}
 <section class="slide">
   {{ STARS }}
@@ -99,9 +101,11 @@
     </ul>
     <p style="margin-top:6px">Acele etmeden oku. Seninle rezonansa giren bölümlere zaman zaman geri dön.</p>
   </div>
-  {{ FOOT }}<div class="num">02</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
+{% set sayfa = sayfa + 1 %}
 
+{% endif %}
 {# ---------- 3 HARİTA ---------- #}
 <section class="slide top">
   {{ STARS }}
@@ -114,9 +118,11 @@
     <tr><td class="k">{{ n.sembol }} {{ n.ad }}</td><td>{{ n.burc_sembol }} {{ n.burc }}</td><td>{{ n.derece }}{% if n.retro %} ℞{% endif %}</td><td>{{ n.ev or '—' }}</td></tr>
     {% endfor %}
   </table>
-  {{ FOOT }}<div class="num">03</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
+{% set sayfa = sayfa + 1 %}
 
+{% if not kisa %}
 {# ---------- 4 BÜYÜK ÜÇLÜ ---------- #}
 <section class="slide">
   {{ STARS }}
@@ -132,8 +138,9 @@
     </div>
     {% endfor %}
   </div>
-  {{ FOOT }}<div class="num">04</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
+{% set sayfa = sayfa + 1 %}
 
 {# ---------- 5 KİŞİSEL GEZEGENLER ---------- #}
 <section class="slide">
@@ -150,8 +157,9 @@
     </div>
     {% endfor %}
   </div>
-  {{ FOOT }}<div class="num">05</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
+{% set sayfa = sayfa + 1 %}
 
 {# ---------- 6 SOSYAL & KUŞAK ---------- #}
 <section class="slide">
@@ -169,8 +177,9 @@
     {% endfor %}
   </div>
   <p class="note">Uranüs, Neptün ve Plüton yavaş hareket eder; burçları bir kuşağı anlatır. Asıl kişisel anlamlarını bulundukları ev gösterir.</p>
-  {{ FOOT }}<div class="num">06</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
+{% set sayfa = sayfa + 1 %}
 
 {# ---------- 7 ELEMENT ---------- #}
 <section class="slide">
@@ -188,8 +197,9 @@
     {% endfor %}
   </div>
   <div class="txt" style="margin-top:28px">{{ y.element_yorumu|metin(ipucu.element_yorumu) }}</div>
-  {{ FOOT }}<div class="num">07</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
+{% set sayfa = sayfa + 1 %}
 
 {# ---------- 8 EVLER ---------- #}
 <section class="slide">
@@ -208,8 +218,30 @@
   {% else %}
   <p class="note">Doğum saati bilinmediği için evler ve yükselen burç hesaplanamadı. Bu bölüm saat öğrenildiğinde eklenebilir.</p>
   {% endif %}
-  {{ FOOT }}<div class="num">08</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa) }}</div>
 </section>
+{% set sayfa = sayfa + 1 %}
+
+{# ---------- HAYATININ SAHNELERİ (ev yorumları, 2'şerli) ---------- #}
+{% set ev_gruplari = ev_sayfalari %}
+{% for grup in ev_gruplari %}
+<section class="slide top">
+  {{ STARS }}
+  <div class="eyebrow">Hayatının Sahneleri</div>
+  <h2>{% if loop.first %}Evlerin gündelik hayatında{% else %}Evlerin (devam){% endif %}</h2>
+  <div class="stack">
+    {% for e in grup %}
+    <div class="card" style="padding:20px 26px">
+      <div class="head" style="margin-bottom:6px"><h3 style="font-size:25px">{{ e.no }}. ev · {{ e.alan }}</h3>
+        <span class="pos">{{ e.burc_sembol }} {{ e.burc }}{% for g in e.gezegenler %} {{ g.sembol }}{% endfor %}</span></div>
+      <div class="txt sm">{{ e.metin|metin('') }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa + loop.index0) }}</div>
+</section>
+{% endfor %}
+{% set sayfa = sayfa + ev_gruplari|length %}
 
 {# ---------- 9 AÇILAR (3'erli sayfalar) ---------- #}
 {% set aci_sayfalari = acilar|batch(3)|list %}
@@ -228,10 +260,10 @@
     {% endfor %}
   </div>
   {% if loop.last %}<p class="note">Uyumlu açılar doğal yeteneklerini, zorlayıcı açılar ise seni en çok geliştiren alanları gösterir. İkisi de değerlidir.</p>{% endif %}
-  {{ FOOT }}<div class="num">{{ '%02d'|format(9 + loop.index0) }}</div>
+  {{ FOOT }}<div class="num">{{ '%02d'|format(sayfa + loop.index0) }}</div>
 </section>
 {% endfor %}
-{% set sayfa = 9 + aci_sayfalari|length %}
+{% set sayfa = sayfa + aci_sayfalari|length %}
 
 {# ---------- 10 HAYAT ALANLARI ---------- #}
 <section class="slide">
@@ -279,6 +311,7 @@
 {% set sayfa = sayfa + 1 %}
 {% endif %}
 
+{% endif %}
 {# ---------- FİNAL YORUM ---------- #}
 {% set final_sayfa = y.final|final_sayfalar %}
 {% for sf in final_sayfa %}

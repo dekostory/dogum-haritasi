@@ -72,9 +72,42 @@
     return `${_cap(G2[ka].destek)} ile ${G2[kb].destek} birbirini besliyor.`;
   };
 
-  function finalYorum(h) {
+  const trKucuk = t => (t || "").replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase();
+  function konuBul(notlar, enCok = 2) {
+    const metin = trKucuk(notlar), H = D().HARFLER, kelimeler = []; let k = "";
+    for (const c of metin) { if (H.includes(c)) k += c; else { if (k) kelimeler.push(k); k = ""; } }
+    if (k) kelimeler.push(k);
+    const duz = " " + kelimeler.join(" ") + " ", puan = [];
+    D().KONULAR.forEach(([anahtar, , kel], i) => {
+      let p = 0;
+      for (const w of kel) p += w.includes(" ") ? duz.split(" " + w).length - 1 : kelimeler.filter(x => x.startsWith(w)).length;
+      if (p) puan.push([-p, i, anahtar]);
+    });
+    puan.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return puan.slice(0, enCok).map(x => x[2]);
+  }
+  const ayYil = iso => `${D().AYLAR[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
+  const ayFarki = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5, 7) - +a.slice(5, 7);
+  function ilerletilmisMetin(h, prog, k = new Set()) {
+    const a = prog.ay, PA = D().PROG_AY;
+    let t = `İç dünyanda: ilerletilmiş Ayın şu an ${a.burc} burcunda; bu, ${PA[a.burc]}.`;
+    if (a.ev) t += " " + evk(k, a.ev, `Bu duygusal iklimi en çok ${EVK(a.ev)} konusunda hissediyorsun.`, `Bu duygusal iklimi en çok ${a.ev}. evin konularında hissediyorsun.`);
+    if ((prog.ay_gecisleri || []).length) { const g = prog.ay_gecisleri[0]; t += ` ${ayYil(g.tarih)} civarında ${g.burc} burcuna geçiyor; o zaman ${PA[g.burc]} başlıyor.`; }
+    const gs = prog.gunes, simdi = prog.tarih;
+    if (gs.onceki_gecis && ayFarki(gs.onceki_gecis, simdi) <= 36) {
+      const yon = sec(k, [["isik:" + gs.burc, BURC(gs.burc).isik], ["ihtiyac:" + gs.burc, BURC(gs.burc).ihtiyac]]);
+      t += ` İlerletilmiş Güneşin ${gs.onceki_gecis.slice(0, 4)} yılında ${gs.burc} burcuna geçti` + (yon ? `; hayatındaki öncelikler artık ${yon} yönüne kayıyor.` : "; hayatında yeni bir sayfa açıldı.");
+    } else if (gs.sonraki_gecis && ayFarki(simdi, gs.sonraki_gecis) <= 36) {
+      const sb = gs.sonraki_burc, yon = sec(k, [["isik:" + sb, BURC(sb).isik], ["ihtiyac:" + sb, BURC(sb).ihtiyac]]);
+      t += ` ${ayYil(gs.sonraki_gecis)} civarında ilerletilmiş Güneşin ${sb} burcuna geçecek` + (yon ? `; bu, hayatında ${yon} yönünde yeni bir dönemin başlangıcı.` : "; bu, hayatında yeni bir sayfanın başlangıcı.");
+    }
+    if (h.saat_bilinmiyor) t += " (Doğum saatin bilinmediği için bu tarihler birkaç ay kayabilir.)";
+    return t;
+  }
+
+  function finalYorum(h, notlar = "", prog = null) {
     const GZ = D().GZ, gun = _n(h, "gunes"), ay = _n(h, "ay"), asc = _n(h, "yukselen");
-    const kullanilan = new Set(), bolum = [];
+    const kullanilan = new Set(), bolum = [], konular = konuBul(notlar);
 
     const bg = BURC(gun.burc), ba = BURC(ay.burc);
     let t = `Sen özünde ${bg.sifat} birisin; ${bg.isik} seni en çok parlatan şey.`;
@@ -180,7 +213,7 @@
       const g7 = e7.gezegenler.filter(g => !g.ad.includes("Düğüm") && g.ad !== "Venüs").map(g => g.ad);
       if (g7.length) t += ` 7. evindeki ${_ve(g7)} ilişkileri hayatının merkezine koyuyor.`;
     }
-    paras.push(t);
+    let pAsk = t;
 
     const mc = _n(h, "mc"), BP = D().BURC_PRATIK;
     if (mc && h.evler) {
@@ -207,13 +240,38 @@
     if (!sat.ev) { const s_ = sec(kullanilan, [["isik:" + sat.burc, `Satürn ${BURC(sat.burc).loc}: uzun vadede ${BURC(sat.burc).isik} konusunda ustalaşırsın.`]]); if (s_) t += " " + s_; }
     if (sat.ev) { t += " " + evk(kullanilan, sat.ev, `Satürn ${sat.ev}. evde: ${EVK(sat.ev)} konusunda işler geç ama sağlam oturur; sabır burada en büyük kozun.`,
       `Satürn de ${sat.ev}. evde; o alanda işler geç ama sağlam oturur, sabır burada en büyük kozun.`); kullanilan.add("oneri:saturn"); }
-    paras.push(t);
+    let pIs = t;
 
     t = "Ev ve iç denge:";
     if (ay.ev) t += " " + evk(kullanilan, ay.ev, `Duygusal dengen en çok ${EVK(ay.ev)} konusuna bağlı; bu alan yolunda gidince içine huzur gelir, gitmeyince ruh hâlin hemen etkilenir.`,
       `Duygusal dengen de ${ay.ev}. evin konularına bağlı; o alan yolunda gidince içine huzur gelir, gitmeyince ruh hâlin hemen etkilenir.`);
     if (h.evler) t += ` Sana iyi gelen ortam ${D().EV_ORTAMI[element(h.evler[3].burc)]}.`;
-    if (t !== "Ev ve iç denge:") paras.push(t);
+    let pEv = t !== "Ev ve iç denge:" ? t : "";
+    const EVE = () => V().EVY.EV_ELEMENT, evEl = no => EVE()[String(no)][element(h.evler[no - 1].burc)];
+    if (konular.length && h.evler) {
+      if (konular.includes("ask")) pAsk += " " + evEl(7);
+      if (konular.includes("is")) pIs += " " + evEl(10);
+      if (konular.includes("para")) pIs += " " + evEl(2);
+      if (konular.includes("aile")) pEv = (pEv || "Ev ve iç denge:") + " " + evEl(4);
+    }
+    let sira = [["ask", pAsk], ["is", pIs], ["ev", pEv]];
+    for (const k_ of konular) {
+      if (D().KONU_EK[k_] && h.evler) {
+        const [no, baslik] = D().KONU_EK[k_];
+        let tt = `${baslik}: ` + evEl(no);
+        const r_ = _n(h, BURC(h.evler[no - 1].burc).yonetici);
+        if (r_ && r_.ev && r_.ev !== no) tt += " " + sec(kullanilan, [["nerede:" + r_.ev, `Bu alandaki fırsatlar çoğu zaman ${NEREDE(r_.ev)} gelir.`]]);
+        sira.push([k_, tt.trimEnd()]);
+      }
+    }
+    const once = [];
+    for (const k_ of konular) { const hd = D().KONU_PARAGRAF[k_]; if (!once.includes(hd)) once.push(hd); }
+    sira = [...once.flatMap(o => sira.filter(x => x[0] === o)), ...sira.filter(x => !once.includes(x[0]))];
+    paras = sira.map(x => x[1]).filter(Boolean);
+    if (konular.length) {
+      const adlar = Object.fromEntries(D().KONULAR.map(([a, b]) => [a, b]));
+      paras.unshift(`Görüşmemizde en çok ${_ve(konular.map(k_ => adlar[k_]))} üzerine konuştuk; o yüzden önce oradan başlayalım.`);
+    }
     bolum.push(["Gündelik hayatında", paras]);
 
     const kd = _n(h, "kdugum"), gd = _n(h, "gdugum");
@@ -224,6 +282,7 @@
       `Özellikle ${kd.ev}. evin konularında cesaret ettikçe hayatın daha kolay akmaya başlar.`);
     bolum.push(["Hayatın sana çağrısı", [t]]);
 
+    const donem = prog ? [ilerletilmisMetin(h, prog, kullanilan)] : [];
     const tr = [], gorulen = new Set();
     for (const x of (h.transitler || [])) if (x.transit && !gorulen.has(`${x.transit}|${x.tur}`) && tr.length < 3) { gorulen.add(`${x.transit}|${x.tur}`); tr.push(x); }
     if (tr.length) {
@@ -234,18 +293,19 @@
         hedefler.add(x.hedef);
         if (s) parcalar.push(`✦ ${x.donem} · ${s}`);
       }
-      if (parcalar.length) bolum.push(["Önümüzdeki dönem", ["Önümüzdeki aylarda öne çıkan dönemler şöyle:", ...parcalar]]);
+      if (parcalar.length) donem.push("Önümüzdeki aylarda öne çıkan dönemler şöyle:", ...parcalar);
     }
+    if (donem.length) bolum.push(["Önümüzdeki dönem", donem]);
 
-    let oneriler = eksik.map(e => D().ELEMENT_ONERI[e]);
+    let oneriler = [...konular.slice(0, 1).map(k_ => D().KONU_ONERI[k_]), ...eksik.map(e => D().ELEMENT_ONERI[e])];
     if (kd.ev) oneriler.push("hayatın sana çağrısına kulak verip her ay konfor alanından küçük bir adım dışarı çıkmak");
     for (const k of ["saturn", "neptun", "pluton", "mars"]) {
       if (!kullanilan.has("oneri:" + k)) { const n = _n(h, k); if (n && n.ev) { oneriler.push(GZ[k].oneri); break; } }
     }
     oneriler = [...new Set(oneriler)].slice(0, 3);
-    const sira = ["birincisi", "ikincisi", "üçüncüsü"];
+    const siraAd = ["birincisi", "ikincisi", "üçüncüsü"];
     t = oneriler.length ? "Sana " + { 1: "bir", 2: "iki", 3: "üç" }[oneriler.length] + " küçük önerim var: "
-      + oneriler.map((o, i) => `${sira[i]}, ${o}`).join("; ") + "." : "";
+      + oneriler.map((o, i) => `${siraAd[i]}, ${o}`).join("; ") + "." : "";
     t += (t ? " " : "") + "Unutma, harita bir kader değil, bir yol haritası; yolu yürüyen de, yönü seçen de sensin.";
     bolum.push(["Toparlarsak", [t]]);
 
@@ -274,5 +334,5 @@
     return sayfalar.map(s => s.map(x => ({ baslik: x.baslik, paragraflar: x.paragraflar })));
   }
 
-  G.Derin = { aciYorumu, aciYorumlari, finalYorum, finalSayfalar, onur, element, sirala };
+  G.Derin = { konuBul, ilerletilmisMetin, ayYil, aciYorumu, aciYorumlari, finalYorum, finalSayfalar, onur, element, sirala };
 })(typeof window !== "undefined" ? window : globalThis);

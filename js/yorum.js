@@ -21,7 +21,15 @@
     };
   }
 
-  function taslaklar(h, y) {
+  function progHesapla(h) {  // premium: rapor tarihi itibarıyla ilerletilmiş harita
+    if ((h.kisi || {}).paket !== "premium" || !G.Astro || !G.Astro.progresyon) return null;
+    const rt = (h.kisi.rapor_tarihi || "").split(".");
+    const iso = rt.length === 3 ? `${rt[2]}-${rt[1].padStart(2, "0")}-${rt[0].padStart(2, "0")}` : new Date().toISOString().slice(0, 10);
+    try { return G.Astro.progresyon(h, iso); } catch { return null; }
+  }
+  const notlarBirlesik = (y, ek) => (((y && y._notlar) || "") + "\n" + (ek || "")).trim();
+  const finalTaslak = (h, y, notlar) => G.Derin.finalYorum(h, notlar == null ? ((y && y._notlar) || "") : notlar, progHesapla(h));
+  function taslaklar(h, y, notlar) {
     const B = V.BURC, T = {};
     const gun = _n(h, "gunes"), ay = _n(h, "ay"), asc = _n(h, "yukselen");
     const el = h.elementler, mx = Math.max(...Object.values(el));
@@ -93,7 +101,7 @@
       const d = detay[a.aci];
       return { aci: a.aci, yorum: d ? G.Derin.aciYorumu(h, d) : "" };
     });
-    T.final = G.Derin.finalYorum(h);
+    T.final = finalTaslak(h, y, notlar);
 
     const ven = _n(h, "venus");
     t = `Venüs ${B[ven.burc].loc}` + (ven.ev ? ` ve ${ven.ev}. evde` : "") + `: ilişkilerde ${B[ven.burc].ihtiyac} ararsın.`;
@@ -149,8 +157,8 @@
     return T;
   }
 
-  function uygula(h, y, alan, ustune_yaz) {
-    const T = taslaklar(h, y);
+  function uygula(h, y, alan, ustune_yaz, notlar) {
+    const T = taslaklar(h, y, notlar);
     for (const k of alan ? [alan] : Object.keys(T)) {
       if (!(k in T)) continue;
       if (k === "acilar") (y.acilar || []).forEach((a, i) => { if (ustune_yaz || !a.yorum) a.yorum = T.acilar[i].yorum; });
@@ -161,5 +169,5 @@
     return y;
   }
 
-  G.Yorum = { yukle, iskelet, taslaklar, uygula, get V() { return V; } };
+  G.Yorum = { yukle, iskelet, taslaklar, uygula, progHesapla, finalTaslak, notlarBirlesik, get V() { return V; } };
 })(typeof window !== "undefined" ? window : globalThis);
