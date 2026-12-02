@@ -122,7 +122,7 @@ function bugunEkrani() {
 /* =================== RAPOR İŞLEMLERİ (PDF / yazdır) =================== */
 async function raporHtmlUret(tur, id, yil) {
   if (tur === "rapor" || tur === "kisa") { const m = musteri(id), kisa = tur === "kisa";
-    return [Rapor.html(SABLON, m.harita, m.yorumlar, marka(), { kisa, notlar: Yorum.notlarBirlesik(m.yorumlar, m.notlar) }),
+    return [Rapor.html(SABLON, m.harita, m.yorumlar, marka(), { kisa, notlar: Yorum.notlarBirlesik(m.yorumlar, m.notlar), qr: raporQr(m) }),
       `${slug(m.harita.kisi.ad)}-dogum-haritasi-${kisa ? "kisa-raporu" : "raporu"}.pdf`]; }
   if (tur === "solar") { const m = musteri(id), x = m.yillik[yil]; return [Rapor.solarHtml(await sablon("solar"), x.harita, x.yorumlar, marka()), `${slug(m.harita.kisi.ad)}-${yil}-yillik-harita.pdf`]; }
   if (tur === "sinastri") {
@@ -175,7 +175,13 @@ function linkVerisi(m) {
 }
 async function linkOlustur(id) {
   const m = musteri(id), sifre = $("#lk-sifre").value.trim();
-  const url = sitekok() + "oku.html#" + await Kripto.linkKilitle(linkVerisi(m), sifre || null);
+  let url = null;
+  if ($("#lk-kisa") && $("#lk-kisa").checked) {  // kısa link: şifreli rapor gizli gist'te, anahtar yalnızca linkte (QR ve WhatsApp için)
+    $("#lk-sonuc").innerHTML = '<div class="durum">Kısa link hazırlanıyor…</div>';
+    try { url = await kisaLinkOlustur(linkVerisi(m), sifre); const mm = musteri(id); mm.takip = { ...(mm.takip || {}), canli_link: url }; kaydet(mm); }
+    catch (x) { alert(x.message + " Uzun link oluşturulacak."); }
+  }
+  if (!url) url = sitekok() + "oku.html#" + await Kripto.linkKilitle(linkVerisi(m), sifre || null);
   const tel = ((m.takip || {}).telefon || "").replace(/\D/g, "").replace(/^0/, "90");
   const metin = `Merhaba ${m.harita.kisi.ad.split(" ")[0]}, doğum haritası raporun hazır ✨\n${url}` + (sifre ? `\nŞifre: ${sifre}` : "");
   $("#lk-sonuc").innerHTML = `<textarea readonly rows="3" id="lk-url" style="font-size:12px;min-height:0">${e(url)}</textarea>
@@ -183,7 +189,7 @@ async function linkOlustur(id) {
       ${navigator.share ? `<button class="btn" id="lk-paylas">📤 Paylaş</button>` : ""}
       ${tel && url.length < 6000 ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(metin)}">💬 WhatsApp'tan gönder</a>` : ""}
       <a class="btn" target="_blank" rel="noopener" href="${e(url)}">👁 Önizle</a></div>
-    <div class="durum" style="margin-top:6px">${Math.round(url.length / 1024)} KB link${sifre ? " · şifreli: danışana şifreyi ayrıca söyle" : ""}. Rapor değişirse yeni link oluştur.</div>`;
+    <div class="durum" style="margin-top:6px">${url.length < 400 ? "Kısa link · PDF raporun son sayfasında QR kodu olarak da yer alır" : Math.round(url.length / 1024) + " KB link"}${sifre ? " · şifreli: danışana şifreyi ayrıca söyle" : ""}. Rapor değişirse yeni link oluştur.</div>`;
   $("#lk-kopya").onclick = async () => { try { await navigator.clipboard.writeText(metin); tost("Kopyalandı (mesajla birlikte)"); } catch { $("#lk-url").select(); document.execCommand("copy"); tost("Kopyalandı"); } };
   if ($("#lk-paylas")) $("#lk-paylas").onclick = () => navigator.share({ text: metin }).catch(() => {});
 }

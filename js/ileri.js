@@ -66,7 +66,7 @@ function kompozitEkrani(id) {
 function aylikMetin(m, ms) {
   const k = m.harita.kisi, hL = Astro.haritaUtc(ms, k.enlem, k.boylam, k.tz), N = Object.fromEntries(hL.noktalar.map(n => [n.anahtar, n]));
   const D = DV(), P = [], ay = N.ay;
-  P.push(`Bu ayın döngüsü ${tarihSaat(ms)}'te başlıyor ve yaklaşık 27 gün sürüyor (Ay, doğduğun andaki konumuna döndüğünde yeni bir duygusal döngü başlar).`);
+  P.push(`Bu ayın döngüsü ${tarihSaat(ms)} itibarıyla başlıyor ve yaklaşık 27 gün sürüyor (Ay, doğduğun andaki konumuna döndüğünde yeni bir duygusal döngü başlar).`);
   if (N.yukselen) P.push(`Ayın havası: bu dönemde ${BV(N.yukselen.burc).sifat} bir tavır öne çıkıyor; ${D.BURC_PRATIK[N.yukselen.burc]}.`);
   if (ay.ev) P.push(`Duygusal odağın: ${D.EV_KISA[ay.ev]}. Bu ay seni en çok bu konular besleyecek ya da yoracak.`);
   const kose = hL.noktalar.filter(n => [1, 4, 7, 10].includes(n.ev) && n.anahtar in Yorum.V.GEZ_AD && n.anahtar !== "ay").slice(0, 2);
@@ -282,6 +282,7 @@ function icerikEkrani() {
   ANA.innerHTML = `<div class="eyebrow">İçerik Takvimi</div><h1>Önümüzdeki 30 günün gökyüzü</h1><p class="muted" style="margin:10px 0 16px">Burç geçişleri, retrolar, yeni ay, dolunay ve tutulmalar için hazır gönderi metinleri. Görselleri Mac'teki İçerik Stüdyosu üretir.</p><div id="ik" class="durum">Hesaplanıyor…</div>`;
   setTimeout(() => {
     const L = gokOlaylari(Date.now(), 30); window._ik = L;
+    setTimeout(() => { try { icerikEk(); } catch (x) { console.error(x); } }, 0);
     $("#ik").outerHTML = `<div>${L.map((o, i) => `<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${e(o.baslik)}</b>
       <span class="durum">${tarihSaat(o.ms)}</span><span class="sp" style="flex:1"></span><button class="btn k" onclick="kopyala(_ik[${i}].metin+'\\n\\n'+_ik[${i}].etiketler)">Kopyala</button></div>
       <div class="durum" style="white-space:pre-wrap;margin-top:8px;color:var(--ink);line-height:1.6">${e(o.metin)}</div><div class="durum" style="margin-top:6px">${e(o.etiketler)}</div></div>`).join("") || '<div class="durum">Bu dönemde olay yok.</div>'}</div>`;
@@ -374,6 +375,7 @@ function bugunEk2() {
   const satir = (m, sag, buton) => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--soft)"><div style="flex:1;min-width:0;cursor:pointer" onclick="git('#m/${e(m.id)}/takip')">${e(m.harita.kisi.ad)}<div class="durum">${sag}</div></div>${buton}</div>`;
   grid.insertAdjacentHTML("beforeend", `<div class="card"><h3 style="margin-bottom:10px">⭐ Geri bildirim istenecekler</h3>${gb.map(m => satir(m, `Rapor ${gun(raporTarihi(m))} gün önce gönderildi`, `<button class="btn k" onclick="geriBildirimIste('${e(m.id)}')">💬 İste</button>`)).join("") || '<div class="durum">Bekleyen yok.</div>'}</div>
     <div class="card"><h3 style="margin-bottom:10px">🔁 Geri dönme zamanı gelenler</h3>${tek.map(([m, s, k]) => satir(m, `${s} oldu · ${k}`, `<button class="btn k" onclick="tekrarTeklif('${e(m.id)}','${e(s)}','${e(k)}')">💬 Teklif</button>`)).join("") || '<div class="durum">Şu an yok. Okumanın üzerinden 10 ay geçen danışanlar burada görünür (sadakat indirimi: %' + (marka().sadakat_indirim || 15) + ').</div>'}</div>`);
+  try { bugunEk3(); } catch (x) { console.error(x); }
 }
 
 /* =================== AYARLAR EKLERİ =================== */

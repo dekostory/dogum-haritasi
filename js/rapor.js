@@ -24,6 +24,9 @@
   const SIRA = ["gunes", "ay", "merkur", "venus", "mars", "jupiter", "saturn", "uranus", "neptun", "pluton", "kdugum", "yukselen", "mc"];
   const Nmap = h => Object.fromEntries(h.noktalar.map(n => [n.anahtar, n]));
 
+  // Uzman sekmesinden rapora eklenen bölümler: önceden sayfalara bölünür (şablonda döngü içi sayaç tutulamadığı için). arac/rapor.py ek_sayfalari ile aynı.
+  const ekSayfalari = y => (y.ekler || []).flatMap(ek => G.Derin.finalSayfalar(String(ek.metin || "").replace(/^## [^\n]*\n+/, "")).map((sf, i) => ({ baslik: ek.baslik, devam: i > 0, sf })));
+  const carkT = (svg, marka) => (typeof G.carkTema === "function" ? G.carkTema(svg, (marka || {}).rapor_tema) : svg);
   function html(sablon, h, y, marka, ops = {}) {
     const N = Nmap(h);
     if (!String(y.final || "").trim()) y = { ...y, final: G.Yorum.finalTaslak(h, y, ops.notlar) };  // final yazılmamışsa otomatik (kaydedilmez)
@@ -32,8 +35,9 @@
     return isle(sablon, {
       h, y, kisi: h.kisi, N, tablo: SIRA.filter(s => N[s]).map(s => N[s]), acilar, marka, ipucu: G.Yorum.V.IPUCU,
       kisa: !!ops.kisa, ev_sayfalari: ops.kisa ? [] : G.Evler.raporEvSayfalari(G.Evler.raporEvleri(h)),
+      ek_sayfalari: ops.kisa ? [] : ekSayfalari(y), qr: ops.qr ? S(ops.qr) : "",
       toplam: Math.max(Object.values(h.elementler).reduce((a, b) => a + b, 0), 1),
-      cark: S(G.Cark.svg(h, 620)), cark_kucuk: S(G.Cark.svg(h, 420)),
+      cark: S(carkT(G.Cark.svg(h, 620), marka)), cark_kucuk: S(carkT(G.Cark.svg(h, 420), marka)),
     });
   }
   function sinastriHtml(sablon, ha, hb, s, y, marka) {
@@ -48,5 +52,5 @@
     return isle(sablon, { k: sr.kisi, N, y, marka, tablo: SIRA.filter(s => N[s]).map(s => N[s]),
       cark: S(G.Cark.svg(sr, 620)), cark_kucuk: S(G.Cark.svg(sr, 420)) });
   }
-  G.Rapor = { html, sinastriHtml, solarHtml };
+  G.Rapor = { ekSayfalari, html, sinastriHtml, solarHtml };
 })(typeof window !== "undefined" ? window : globalThis);

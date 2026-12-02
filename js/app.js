@@ -139,6 +139,8 @@ function yonlendir() {
   if (v === "soru") return soruEkrani();
   if (v === "icerik") return icerikEkrani();
   if (v === "hediye") return hediyeEkrani();
+  if (v === "secim") return secimEkrani();
+  if (v === "ekip") return ekipEkrani();
   if (v === "m" && id && musteri(id)) return musteriEkrani(id, sekme || "genel");
   return listeEkrani();
 }
@@ -291,7 +293,7 @@ function duzenleAc(id) {
 }
 
 // ---------------- danışan ekranı ----------------
-const SEKMELER = [["genel", "Genel"], ["evler", "Evler"], ["acilar", "Açılar"], ["transit", "Transit"], ["yorum", "Yorumlar"], ["final", "✦ Final"], ["takip", "Takip"], ["yillik", "Yıllık"], ["aylik", "Aylık"], ["rapor", "Rapor"]];
+const SEKMELER = [["genel", "Genel"], ["evler", "Evler"], ["acilar", "Açılar"], ["transit", "Transit"], ["yorum", "Yorumlar"], ["final", "✦ Final"], ["takip", "Takip"], ["yillik", "Yıllık"], ["aylik", "Aylık"], ["uzman", "Uzman"], ["rapor", "Rapor"]];
 function musteriEkrani(id, sekme) {
   const m = musteri(id), k = m.harita.kisi, ar = (m.takip || {}).arsiv;
   ANA.innerHTML = `
@@ -305,7 +307,7 @@ function musteriEkrani(id, sekme) {
     <div class="muted" style="margin-top:6px">${e(k.tarih)} · ${e(k.saat)} · ${e(k.yer)} <span class="durum">(UTC+${e(m.harita.utc_ofset.replace(/:00$/, ""))})</span> · <span class="rozet">${e(PAKET_AD[k.paket])}</span>${ar ? ' <span class="rozet" style="color:var(--muted)">Arşivde</span>' : ""}</div>
     <div class="sekmeler">${SEKMELER.map(([s, a]) => `<button class="${s === sekme ? "on" : ""}" onclick="location.hash='#m/${e(id)}/${s}'">${a}</button>`).join("")}</div>
     <div id="ic"></div>`;
-  ({ genel: sGenel, evler: sEvler, acilar: sAcilar, transit: sTransit, yorum: sYorum, final: sFinal, takip: sTakip, yillik: sYillik, aylik: sAylik, rapor: sRapor }[sekme] || sGenel)(m);
+  ({ genel: sGenel, evler: sEvler, acilar: sAcilar, transit: sTransit, yorum: sYorum, final: sFinal, takip: sTakip, yillik: sYillik, aylik: sAylik, uzman: sUzman, rapor: sRapor }[sekme] || sGenel)(m);
 }
 function arsivle(id, durum) {
   const m = musteri(id); m.takip = m.takip || {}; m.takip.arsiv = durum; m.takip.arsiv_tarihi = durum ? bugunTR() : "";
@@ -450,7 +452,7 @@ function sTakip(m) {
   <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center"><button class="btn p" id="tk-kaydet">Kaydet</button>
     ${tel ? `<a class="btn" href="https://wa.me/${tel}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ""}
     ${t.eposta ? `<a class="btn" href="mailto:${e(t.eposta)}">✉️ E-posta</a>` : ""}<span class="durum">${t.odeme_tarihi ? `Ödeme alındı: ${e(t.odeme_tarihi)}` : ""}</span></div>
-  ${mesajButonlari(m)}
+  ${mesajButonlari(m)}${takvimButonlari(m)}
   ${t.gecmis.length ? `<div class="durum" style="margin-top:14px">${t.gecmis.slice().reverse().map(g => `${e(g.zaman)} · ${e(DURUM_AD[g.durum] || g.durum)}`).join("<br>")}</div>` : ""}</div>`;
   let ntTmr; $("#tk-notlar").addEventListener("input", () => { clearTimeout(ntTmr); ntTmr = setTimeout(() => { const mm = musteri(m.id); mm.notlar = $("#tk-notlar").value; kaydet(mm); }, 800); });
   $("#tk-kaydet").onclick = () => {
@@ -493,7 +495,8 @@ function sRapor(m) {
       <p class="muted" style="margin:8px 0 12px;line-height:1.6">PDF yerine telefonda rahat okunan bir sayfa. Rapor linkin içinde şifreli taşınır; hiçbir sunucuya kaydedilmez.
         İstersen bir şifre koy, şifreyi danışana ayrıca söyle.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="lk-sifre" placeholder="Şifre (isteğe bağlı)" style="max-width:240px" autocomplete="off">
-        <button class="btn p" onclick="linkOlustur('${e(m.id)}')">Link oluştur</button></div><div id="lk-sonuc" style="margin-top:12px"></div></div>`;
+        <button class="btn p" onclick="linkOlustur('${e(m.id)}')">Link oluştur</button></div>
+        ${Senkron.kurulu() ? `<label style="display:flex;gap:8px;align-items:center;margin-top:8px" class="durum"><input type="checkbox" id="lk-kisa" style="width:auto" checked> Kısa link (WhatsApp'a doğrudan gider, rapora QR olarak eklenir; şifreli içerik gizli bir gist'te durur)</label>` : `<div class="durum" style="margin-top:8px">Kısa link ve rapordaki QR kodu için Ayarlar'dan eşitlemeyi aç.</div>`}<div id="lk-sonuc" style="margin-top:12px"></div></div>`;
 }
 function raporAc(id) {
   const m = musteri(id);
@@ -501,7 +504,7 @@ function raporAc(id) {
   if (!w) return alert("Tarayıcı yeni sekmeyi engelledi. Bu site için açılır pencerelere izin ver.");
   const cubuk = `<style>@media print{#yaz{display:none!important}}</style><div id="yaz" style="position:fixed;right:16px;top:16px;z-index:9;display:flex;gap:8px">
     <button onclick="window.print()" style="font:600 15px Inter,Arial;background:#d8b46a;color:#1a1630;border:0;border-radius:10px;padding:12px 18px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.5)">🖨 PDF olarak kaydet</button></div>`;
-  let html = Rapor.html(SABLON, m.harita, m.yorumlar, marka(), { notlar: Yorum.notlarBirlesik(m.yorumlar, m.notlar) });
+  let html = Rapor.html(SABLON, m.harita, m.yorumlar, marka(), { notlar: Yorum.notlarBirlesik(m.yorumlar, m.notlar), qr: raporQr(m) });
   html = html.replace("</body>", cubuk + "</body>").replace(/<title>[^<]*<\/title>/, `<title>${e(slug(m.harita.kisi.ad))}-dogum-haritasi-raporu</title>`);
   w.document.open(); w.document.write(html); w.document.close();
 }
@@ -519,6 +522,7 @@ function ayarlarEkrani() {
     ${mesajKart()}
     ${ayarEkHtml()}
     ${randevuKart()}
+    ${uzmanAyarHtml()}
     <div class="card"><h3 style="margin-bottom:6px">✍️ Yorum kütüphanem</h3><p class="durum" style="margin-bottom:10px;line-height:1.6">Taslakları kendi dilinle yeniden yazdığında metinlerin otomatik biriktirilir ve benzer haritalarda önerilir.</p><a class="btn" href="#kutuphane">Kütüphaneyi aç (${jOku("dh.kutuphane", []).length})</a></div>
     <div class="card" id="senkron-kart"></div>
     <div class="card" id="basvuru-kart"></div>
@@ -532,7 +536,7 @@ function ayarlarEkrani() {
       <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="yeni-pin" type="password" inputmode="numeric" placeholder="Yeni PIN (en az 4 hane)" style="max-width:220px">
         <button class="btn" onclick="pinAyarla()">PIN belirle</button>${localStorage.getItem(PIN) ? `<button class="btn tehlike" onclick="pinKaldir()">Kilidi kaldır</button>` : ""}</div></div>
     <div class="card"><h3 style="margin-bottom:8px">Hakkında</h3><p class="muted" style="line-height:1.6">Sürüm: ${e(SURUM)} · Hesaplama: tropikal zodyak, Placidus evler, gerçek Ay düğümü (Astronomy Engine; Mac panelindeki Swiss Ephemeris ile ~1 yay dakikası içinde aynı).
-      Yer verisi: GeoNames (CC-BY 4.0). Mac panelindeki sinastri, yıllık harita, içerik stüdyosu, sesli rapor ve Claude yazımı bu sürümde yok.</p>
+      Yer verisi: GeoNames (CC-BY 4.0). Yalnızca Mac panelinde: İngilizce rapor, kayıttan not (yerel ses-yazı), e-kitap, ntfy bildirimleri ve Claude yazımı.</p>
       ${t ? `<button class="btn tehlike" style="margin-top:12px" onclick="hepsiniSil()">Bu cihazdaki tüm danışanları sil</button>` : ""}</div>
   </div>`;
 }

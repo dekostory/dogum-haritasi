@@ -52,7 +52,7 @@
 <script>
 const e = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const par = t => String(t || "").split("\n\n").map(x => x.trim()).filter(Boolean).map(x => `<p>${e(x)}</p>`).join("");
-const VERI = location.hash.slice(1);
+let VERI = location.hash.slice(1);
 const finalHtml = t => String(t || "").split("\n\n").map(x => x.trim()).filter(Boolean).map(x => x.startsWith("## ") ? `<h3 style="margin:22px 0 4px">${e(x.slice(3))}</h3>` : `<p>${e(x)}</p>`).join("");
 async function buAy(h) {
   const k = document.getElementById("buay"); if (!k) return;
@@ -136,7 +136,16 @@ function ciz(v) {
   </div>`;
   buAy(h);
 }
-if (!VERI || !/^[kp]\./.test(VERI)) hataGoster(); else if (VERI.startsWith("p.")) kilit(""); else ac();
+(async () => {
+  if (/^g\./.test(VERI)) {  // kısa link: şifreli içerik gizli gist'te, çözme anahtarı yalnızca bu linkte
+    try {
+      const [, id, anahtar] = VERI.split("."), g = await (await fetch("https://api.github.com/gists/" + encodeURIComponent(id))).json(), f = g.files && g.files["r.txt"];
+      const c = (f.truncated ? await (await fetch(f.raw_url)).text() : f.content).trim();
+      VERI = c.startsWith("k.") ? `k.${anahtar}.${c.slice(2)}` : c;
+    } catch (x) { return hataGoster(); }
+  }
+  if (!VERI || !/^[kp]\./.test(VERI)) hataGoster(); else if (VERI.startsWith("p.")) kilit(""); else ac();
+})();
 </script>
 </body>
 </html>

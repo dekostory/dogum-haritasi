@@ -103,6 +103,7 @@ function isRaporuVeri() {
     if (teslim) sureler.push(Math.max(0, Math.round((teslim - bas) / 864e5)));
     const u = ucretSayi(t.ucret);
     if (t.odeme === "alindi" && u) { const d = trTarih(t.odeme_tarihi) || bas; const a = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; aylik[a] = (aylik[a] || 0) + u; }
+    for (const [a, x] of Object.entries(t.abone_odemeler || {})) { const n = ucretSayi(x); if (n) aylik[a] = (aylik[a] || 0) + n; }  // abonelik bülteni ödemeleri
     if (t.odeme === "bekliyor" && t.durum !== "basvuru" && t.durum !== "tamamlandi" && !t.arsiv && u) { bekleyen += u; bekleyenSayi++; }
     paket[k.paket] = (paket[k.paket] || 0) + 1;
     const kk = t.kaynak || "Belirtilmemiş"; kaynak[kk] = (kaynak[kk] || 0) + 1;

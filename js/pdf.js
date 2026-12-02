@@ -5,7 +5,7 @@
   async function pdfUret(html, dosyaAdi, ilerleme = () => {}) {
     const fr = document.createElement("iframe");
     fr.style.cssText = "position:fixed;left:-12000px;top:0;width:900px;height:1273px;border:0;visibility:hidden";
-    const kok = location.href.replace(/[#?].*$/, "").replace(/[^/]*$/, "");
+    const kok = G.PDF_KOK || location.href.replace(/[#?].*$/, "").replace(/[^/]*$/, "");
     html = html.replace("<head>", `<head><base href="${kok}">`).replace("</body>", `<script src="lib/html2canvas.min.js"></script></body>`);
     document.body.appendChild(fr);
     try {
