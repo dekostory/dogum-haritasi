@@ -48,11 +48,28 @@
 </head>
 <body>
 <div id="kok"><div class="kilit"><div class="muted">Açılıyor…</div></div></div>
-<script src="js/astro.js"></script><script src="js/cark.js"></script><script src="js/kripto.js"></script>
+<script src="lib/astronomy.min.js"></script><script src="js/astro.js"></script><script src="js/cark.js"></script><script src="js/kripto.js"></script>
 <script>
 const e = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const par = t => String(t || "").split("\n\n").map(x => x.trim()).filter(Boolean).map(x => `<p>${e(x)}</p>`).join("");
 const VERI = location.hash.slice(1);
+const finalHtml = t => String(t || "").split("\n\n").map(x => x.trim()).filter(Boolean).map(x => x.startsWith("## ") ? `<h3 style="margin:22px 0 4px">${e(x.slice(3))}</h3>` : `<p>${e(x)}</p>`).join("");
+async function buAy(h) {
+  const k = document.getElementById("buay"); if (!k) return;
+  try {
+    const V = await (await fetch("veri/yorum.json")).json(), bugun = new Date().toISOString().slice(0, 10);
+    const ayAd = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"], tr = s => { const [y, a, g] = s.split("-").map(Number); return `${g} ${ayAd[a - 1]}`; };
+    const gor = new Set(), L = [];
+    for (const t of Astro.transitler(h.noktalar, bugun, 30, 1.0)) {
+      const a = t.transit + "|" + t.hedef; if (gor.has(a)) continue; gor.add(a);
+      const s = (V.TRANSIT_TON[`${t.transit}|${t.tur}`] || "").replace("{t}", V.HEDEF_TEMA[t.hedef] || "ilgili");
+      if (s) L.push(`<div class="card"><div class="muted">${tr(t.bas)} – ${tr(t.son)} · ${e(t.transit)} ${t.aci_sembol} ${e(t.hedef)}</div><p style="margin-top:6px">${e(s)}</p></div>`);
+    }
+    k.innerHTML = `<div class="eyebrow">Her açtığında güncellenir</div><h2>Bu ay senin için</h2>` + (L.length ? L.join("")
+      : `<p>Önümüzdeki 30 günde yavaş gezegenlerden haritana doğrudan bir açı yok: kendi ritminde ilerleyebileceğin, sakin bir dönem. Bu linki ileride tekrar açtığında yeni dönemler burada belirir.</p>`)
+      + `<p class="not">Bu bölüm sayfayı her açtığında o günün gökyüzüne göre yeniden hesaplanır.</p>`;
+  } catch (x) { k.remove(); }
+}
 async function ac(sifre) {
   try { ciz(await Kripto.linkAc(VERI, sifre)); }
   catch (x) { if (VERI.startsWith("p.")) { kilit(sifre ? "Şifre yanlış." : ""); } else hataGoster(); }
@@ -105,6 +122,11 @@ function ciz(v) {
       <div class="card"><h3>✦ Güçlü Yönlerin</h3><ul style="margin-top:10px">${(y.guclu_yonler || []).filter(Boolean).map(g => `<li>${e(g)}</li>`).join("")}</ul></div>
       <div class="card"><h3>⟡ Gelişim Alanların</h3><ul style="margin-top:10px">${(y.gelisim_alanlari || []).filter(Boolean).map(g => `<li>${e(g)}</li>`).join("")}</ul></div>
       <p class="not">Gelişim alanları "eksik" değil, hayatın sana sunduğu büyüme davetleridir.</p></section>
+    ${y.final && String(y.final).trim() ? `<section><div class="eyebrow">Hepsini Bir Araya Getirince</div><h2>Final yorumun</h2>${finalHtml(y.final)}</section>` : ""}
+    <section id="buay"><div class="eyebrow">Her açtığında güncellenir</div><h2>Bu ay senin için</h2><p class="muted">Hesaplanıyor…</p></section>
+    ${v.yl && v.yl.y && v.yl.y.tema ? `<section><div class="eyebrow">${e(v.yl.yil)} Yıllık Haritan</div><h2>Bu yaşının ana temaları</h2>
+      ${["giris", "tema", "odak", "duygu", "kariyer"].map(a => v.yl.y[a] ? par(v.yl.y[a]) : "").join("")}
+      ${(v.yl.y.oneriler || []).filter(Boolean).length ? `<div class="card"><h3>Bu yıl için öneriler</h3><ul style="margin-top:10px">${v.yl.y.oneriler.filter(Boolean).map(o => `<li>${e(o)}</li>`).join("")}</ul></div>` : ""}</section>` : ""}
     ${y.paket === "premium" && (y.transitler || []).length ? `<section><div class="eyebrow">Önümüzdeki 12 Ay</div><h2>Seni bekleyen dönemler</h2>
       ${y.transitler.map(t => `<div class="card"><div class="muted">${e(t.donem)}</div><div style="margin:4px 0 6px">${e(t.hareket)}</div>${t.anlam ? `<p class="muted">${e(t.anlam)}</p>` : ""}</div>`).join("")}</section>` : ""}
     <section style="text-align:center"><div class="eyebrow">Kapanış</div><h2 style="font-size:40px">Yıldızlar yönü gösterir,<br><em style="color:var(--gold)">yolu sen yürürsün.</em></h2>${par(y.kapanis)}</section>
@@ -112,6 +134,7 @@ function ciz(v) {
       ${mk.ad ? `<div style="margin-top:8px;letter-spacing:.14em;text-transform:uppercase;font-size:12px">${e(mk.ad)}</div>` : ""}
       <p style="font-size:12px;margin-top:18px;color:var(--muted)">Bu rapor kişisel gelişim ve öz-farkındalık amaçlıdır; tıbbi, psikolojik, hukuki veya finansal danışmanlık yerine geçmez. Kişiye özeldir.</p></div>
   </div>`;
+  buAy(h);
 }
 if (!VERI || !/^[kp]\./.test(VERI)) hataGoster(); else if (VERI.startsWith("p.")) kilit(""); else ac();
 </script>

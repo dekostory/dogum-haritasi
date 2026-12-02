@@ -57,6 +57,8 @@
     <label>Doğum Yeri</label>
     <div class="ac"><input id="yer" placeholder="Şehir veya ilçe yaz…" autocomplete="off"><div class="sug" id="sug"></div></div>
     <p class="hint" id="yerSecili"></p>
+    <div id="rdKutu" style="display:none"><label>Görüşme saati</label><select id="randevu"><option value="">Sonra planlayalım</option></select>
+      <p class="hint">Uygun saatlerden birini seçebilirsin; seçtiğin saat senin için ayrılır.</p></div>
     <label>Paket</label>
     <select id="paket"><option value="temel">Temel Okuma (yazılı rapor)</option><option value="detayli" selected>Detaylı Okuma (görüşme + rapor)</option><option value="premium">Premium Okuma (görüşme + rapor + 12 ay)</option></select>
     <div class="row">
@@ -82,6 +84,11 @@ const URL_ = P.get("u"), ACIK = P.get("k");
 if (P.get("m")) $("marka").textContent = P.get("m");
 if (!URL_ || !ACIK || !/^https:\/\/script\.google\.com\//.test(URL_)) { $("formKart").style.display = "none"; $("kapali").style.display = "block"; }
 let secili = null, Y = null, tmr = null;
+if (URL_ && /^https:\/\/script\.google\.com\//.test(URL_)) fetch(URL_ + "?saatler=1").then(r => r.json()).then(L => {
+  if (!Array.isArray(L) || !L.length) return;
+  const gun = s => new Date(s.replace(" ", "T")).toLocaleString("tr-TR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  $("randevu").innerHTML += L.slice(0, 60).map(s => `<option value="${s}">${gun(s)}</option>`).join(""); $("rdKutu").style.display = "block";
+}).catch(() => {});
 function katla(s) { s = (s || "").replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase(); const a = "ıöüşçğâîû", b = "iouscgaiu";
   for (let i = 0; i < a.length; i++) s = s.split(a[i]).join(b[i]); return s.split(/\s+/).filter(Boolean).join(" "); }
 async function yukle() { if (!Y) { Y = await (await fetch("veri/yerler.json")).json(); Y.yerler.forEach(r => r[1] = "|" + r[1]); } }
@@ -112,10 +119,10 @@ async function gonder() {
   $("btn").disabled = true; $("btn").textContent = "Gönderiliyor…";
   const b = { ad: $("ad").value.trim(), tarih: $("tarih").value, saat: $("saatyok").checked ? "" : $("saat").value, yer: secili.etiket, enlem: secili.enlem,
     boylam: secili.boylam, tz: secili.tz, paket: $("paket").value, telefon: $("telefon").value, eposta: $("eposta").value, instagram: $("instagram").value,
-    konu: $("konu").value.slice(0, 1500), kvkk: true, zaman: new Date().toISOString() };
+    konu: $("konu").value.slice(0, 1500), kvkk: true, zaman: new Date().toISOString(), randevu: $("randevu").value || "" };
   try {
     const sifreli = await Kripto.acikAnahtarlaKilitle(b, ACIK);
-    await fetch(URL_, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: sifreli });
+    await fetch(URL_, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: sifreli + (b.randevu ? "\n" + b.randevu : "") });
     $("formKart").style.display = "none"; $("ok").style.display = "block"; window.scrollTo(0, 0);
   } catch (e) { hata("Gönderilemedi, internet bağlantını kontrol edip tekrar dene."); $("btn").disabled = false; $("btn").textContent = "Başvuruyu Gönder"; }
 }

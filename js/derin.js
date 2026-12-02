@@ -105,6 +105,56 @@
     return t;
   }
 
+  // ---- Lilith (ortalama Kara Ay) ve haritanın imzaları — derin.py ile aynı ----
+  const jdDogum = h => Date.parse(h.yerel_zaman) / 86400000 + 2440587.5;
+  function lilith(h) {
+    const T = (jdDogum(h) - 2451545.0) / 36525.0;
+    const p = 83.3532465 + 4069.0137287 * T - 0.0103200 * T * T - T ** 3 / 80053 + T ** 4 / 18999000;
+    const lon = Math.round((((p + 180.0) % 360.0) + 360) % 360 * 1e4) / 1e4, bi = Math.floor(lon / 30) % 12;
+    let ev = null;
+    if (h.evler) { const c = h.evler.map(e => e.boylam); ev = 12;
+      for (let i = 0; i < 12; i++) { const a = c[i], b = c[(i + 1) % 12]; if ((((lon - a) % 360) + 360) % 360 < (((b - a) % 360) + 360) % 360) { ev = i + 1; break; } } }
+    return { boylam: lon, burc: D().BURCLAR[bi], ev };
+  }
+  const GEZ10 = ["gunes", "ay", "merkur", "venus", "mars", "jupiter", "saturn", "uranus", "neptun", "pluton"];
+  function baskinGezegen(h) {
+    const asc = _n(h, "yukselen"), yon = asc ? BURC(asc.burc).yonetici : null, puan = [];
+    GEZ10.forEach((k, i) => {
+      const n = _n(h, k), ad = GEZ_AD(k); let p = 0;
+      if ([1, 4, 7, 10].includes(n.ev)) p += 3;
+      if (["evinde", "yucelim"].includes(onur(k, n.burc))) p += 2;
+      if (k === yon) p += 3;
+      for (const a of (h.acilar || [])) if (a.a === ad || a.b === ad) { p += 1; const d = a.a === ad ? a.b : a.a;
+        if (a.aci === "Kavuşum" && ["Güneş", "Ay", "Yükselen", "Tepe Noktası (MC)"].includes(d)) p += 2; }
+      puan.push([-p, i, k]);
+    });
+    puan.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return [puan[0][2], -puan[0][0]];
+  }
+  function karsilikli(h) {
+    const out = [], GY = D().GELENEKSEL_YON;
+    GEZ10.forEach((a, i) => GEZ10.slice(i + 1).forEach(b => {
+      const na = _n(h, a), nb = _n(h, b);
+      const ya = [BURC(na.burc).yonetici, GY[na.burc]], yb = [BURC(nb.burc).yonetici, GY[nb.burc]];
+      if (ya.includes(b) && yb.includes(a)) out.push([a, b]);
+    }));
+    return out;
+  }
+  function imzalar(h) {
+    const GZ = D().GZ, paras = [], asc = _n(h, "yukselen"), yon = asc ? BURC(asc.burc).yonetici : null, [b] = baskinGezegen(h);
+    paras.push(b === yon
+      ? `Haritanın yöneticisi ${GEZ_AD(b)} aynı zamanda en baskın gezegenin; yani ${GZ[b].ilke} hayatının neredeyse her alanına damgasını vuruyor. ${D().BASKIN[b]}`
+      : `Haritanın en baskın gezegeni ${GEZ_AD(b)}: ${GZ[b].ilke} hayatının neredeyse her alanına damgasını vuruyor. ${D().BASKIN[b]}`);
+    for (const [a, c] of karsilikli(h).slice(0, 2))
+      paras.push(`${GEZ_AD(a)} ile ${GEZ_AD(c)} karşılıklı ağırlamada, yani biri diğerinin burcunda duruyor. Bu, ${GZ[a].kisa} ile ${GZ[c].kisa} arasında gizli bir iş birliği demek: biri zorlandığında diğeri hemen yardıma koşar.`);
+    const L = lilith(h);
+    let t = `Bir de Kara Ay Lilith var: haritanda bastırılmış gücünü ve kimseye boyun eğmeyen tarafını anlatır. Seninki ${BURC(L.burc).loc}`;
+    if (L.ev) t += ` ve ${L.ev}. evde`;
+    t += `; yani içinde ${D().LILITH[L.burc]} isteyen vahşi ve özgür bir yan var. Bu tarafını bastırdığında huzursuzlanır, sahiplendiğinde güçlenirsin.`;
+    paras.push(t);
+    return paras;
+  }
+
   function finalYorum(h, notlar = "", prog = null) {
     const GZ = D().GZ, gun = _n(h, "gunes"), ay = _n(h, "ay"), asc = _n(h, "yukselen");
     const kullanilan = new Set(), bolum = [], konular = konuBul(notlar);
@@ -197,6 +247,7 @@
     } else paras.push("Haritanda sert gerilimler az. Bu rahatlık güzel ama bazen seni konfor alanında tutabilir; "
       + "kendine bilerek küçük meydan okumalar seçmek seni çok büyütür.");
     bolum.push(["Seni en çok büyüten konu", paras]);
+    bolum.push(["Seni özel yapan detaylar", imzalar(h)]);
 
     paras = [];
     const ven = _n(h, "venus");
@@ -334,5 +385,5 @@
     return sayfalar.map(s => s.map(x => ({ baslik: x.baslik, paragraflar: x.paragraflar })));
   }
 
-  G.Derin = { konuBul, ilerletilmisMetin, ayYil, aciYorumu, aciYorumlari, finalYorum, finalSayfalar, onur, element, sirala };
+  G.Derin = { lilith, baskinGezegen, karsilikli, imzalar, konuBul, ilerletilmisMetin, ayYil, aciYorumu, aciYorumlari, finalYorum, finalSayfalar, onur, element, sirala };
 })(typeof window !== "undefined" ? window : globalThis);

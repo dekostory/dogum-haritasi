@@ -136,6 +136,9 @@ function yonlendir() {
   if (v === "israpor") return isRaporuEkrani();
   if (v === "kutuphane") return kutuphaneEkrani();
   if (v === "saat") return saatEkrani(id);
+  if (v === "soru") return soruEkrani();
+  if (v === "icerik") return icerikEkrani();
+  if (v === "hediye") return hediyeEkrani();
   if (v === "m" && id && musteri(id)) return musteriEkrani(id, sekme || "genel");
   return listeEkrani();
 }
@@ -288,7 +291,7 @@ function duzenleAc(id) {
 }
 
 // ---------------- danışan ekranı ----------------
-const SEKMELER = [["genel", "Genel"], ["evler", "Evler"], ["acilar", "Açılar"], ["transit", "Transit"], ["yorum", "Yorumlar"], ["final", "✦ Final"], ["takip", "Takip"], ["yillik", "Yıllık"], ["rapor", "Rapor"]];
+const SEKMELER = [["genel", "Genel"], ["evler", "Evler"], ["acilar", "Açılar"], ["transit", "Transit"], ["yorum", "Yorumlar"], ["final", "✦ Final"], ["takip", "Takip"], ["yillik", "Yıllık"], ["aylik", "Aylık"], ["rapor", "Rapor"]];
 function musteriEkrani(id, sekme) {
   const m = musteri(id), k = m.harita.kisi, ar = (m.takip || {}).arsiv;
   ANA.innerHTML = `
@@ -302,7 +305,7 @@ function musteriEkrani(id, sekme) {
     <div class="muted" style="margin-top:6px">${e(k.tarih)} · ${e(k.saat)} · ${e(k.yer)} <span class="durum">(UTC+${e(m.harita.utc_ofset.replace(/:00$/, ""))})</span> · <span class="rozet">${e(PAKET_AD[k.paket])}</span>${ar ? ' <span class="rozet" style="color:var(--muted)">Arşivde</span>' : ""}</div>
     <div class="sekmeler">${SEKMELER.map(([s, a]) => `<button class="${s === sekme ? "on" : ""}" onclick="location.hash='#m/${e(id)}/${s}'">${a}</button>`).join("")}</div>
     <div id="ic"></div>`;
-  ({ genel: sGenel, evler: sEvler, acilar: sAcilar, transit: sTransit, yorum: sYorum, final: sFinal, takip: sTakip, yillik: sYillik, rapor: sRapor }[sekme] || sGenel)(m);
+  ({ genel: sGenel, evler: sEvler, acilar: sAcilar, transit: sTransit, yorum: sYorum, final: sFinal, takip: sTakip, yillik: sYillik, aylik: sAylik, rapor: sRapor }[sekme] || sGenel)(m);
 }
 function arsivle(id, durum) {
   const m = musteri(id); m.takip = m.takip || {}; m.takip.arsiv = durum; m.takip.arsiv_tarihi = durum ? bugunTR() : "";
@@ -369,6 +372,7 @@ function sFinal(m) {
   if ($("#fn-yeni")) $("#fn-yeni").onclick = () => { if (confirm("Kayıtlı final yorumun (yaptığın düzeltmeler dahil) yeniden üretilen metinle değiştirilecek. Devam edilsin mi?")) kaydetFinal(); };
   if ($("#fn-duz")) $("#fn-duz").onclick = () => { musteriEkrani(m.id, "yorum"); setTimeout(() => { const x = $("#a-final"); if (x) x.scrollIntoView({ behavior: "smooth" }); }, 60); };
   $("#fn-kopya").onclick = async () => { try { await navigator.clipboard.writeText(metin.replace(/^## /gm, "")); tost("Final yorum kopyalandı"); } catch { tost("Kopyalanamadı"); } };
+  finalEk(m);
 }
 function sTransit(m) {
   const tr = m.harita.transitler || [];
@@ -476,6 +480,7 @@ function sRapor(m) {
     <h3>Kişisel rapor (PDF)</h3>
     <p class="muted" style="margin:8px 0 14px;line-height:1.6"><b>PDF indir</b> raporu doğrudan dosya olarak hazırlar (10–20 sn). Telefonda ardından “Paylaş” ile WhatsApp'a gönderebilir ya da Dosyalar'a kaydedebilirsin.
       <b>Önizle / yazdır</b> raporu yeni sekmede açar; oradan da yazdırıp PDF alabilirsin.</p>
+    ${kaliteHtml(m)}
     ${k.bos.length ? `<div class="uyari" style="margin-bottom:12px">Boş bölümler (raporda yönlendirme metni görünecek): ${k.bos.map(e).join(", ")}</div>` : `<div class="bilgi" style="margin-bottom:12px">✓ Tüm bölümler dolu.</div>`}
     ${k.kosel.length ? `<div class="uyari" style="margin-bottom:12px">Köşeli parantez içinde kalmış metin var: ${k.kosel.map(e).join(", ")}</div>` : ""}
     ${!mk.ad ? `<div class="uyari" style="margin-bottom:12px">Marka adı girilmemiş; raporun alt bilgisi boş kalacak. <a href="#ayarlar">Ayarlar</a></div>` : ""}
@@ -512,6 +517,8 @@ function ayarlarEkrani() {
       <div><label>WhatsApp</label><input id="mk-whatsapp" value="${e(mk.whatsapp)}"></div><div><label>E-posta</label><input id="mk-eposta" value="${e(mk.eposta)}"></div></div>
       <button class="btn p" style="margin-top:14px" onclick="markaKaydet()">Kaydet</button></div>
     ${mesajKart()}
+    ${ayarEkHtml()}
+    ${randevuKart()}
     <div class="card"><h3 style="margin-bottom:6px">✍️ Yorum kütüphanem</h3><p class="durum" style="margin-bottom:10px;line-height:1.6">Taslakları kendi dilinle yeniden yazdığında metinlerin otomatik biriktirilir ve benzer haritalarda önerilir.</p><a class="btn" href="#kutuphane">Kütüphaneyi aç (${jOku("dh.kutuphane", []).length})</a></div>
     <div class="card" id="senkron-kart"></div>
     <div class="card" id="basvuru-kart"></div>

@@ -12,7 +12,7 @@ const sitekok = () => location.href.replace(/[#?].*$/, "").replace(/[^/]*$/, "")
 let snTmr = null, snPeriyot = null;
 function yerelOku() {
   return { musteriler: tumu(), sinastriler: sinastriler(), silinenler: jOku(SILINEN, {}), marka: jOku(MARKA, {}), basvuru: jOku(BASVURU, null),
-           kutuphane: Object.fromEntries(jOku("dh.kutuphane", []).map(x => [x.id, x])) };
+           kutuphane: Object.fromEntries(jOku("dh.kutuphane", []).map(x => [x.id, x])), hediyeler: jOku("dh.hediyeler", {}) };
 }
 function yerelYaz(M) {
   const F = Senkron.birlestir(yerelOku(), M);  // eşitleme sürerken yapılan değişiklikler kaybolmasın
@@ -20,6 +20,7 @@ function yerelYaz(M) {
   if (F.marka && Object.keys(F.marka).length) jYaz(MARKA, F.marka);
   if (F.basvuru) jYaz(BASVURU, F.basvuru);
   jYaz("dh.kutuphane", Object.values(F.kutuphane || {}));
+  jYaz("dh.hediyeler", F.hediyeler || {});
 }
 function senkronIsaret(d, ipucu) {
   const x = $("#sn-durum"); if (!x) return;
@@ -163,7 +164,10 @@ async function yazdirAc(tur, id, yil) {
 /* =================== RAPOR LİNKİ =================== */
 function linkVerisi(m) {
   const h = m.harita;
-  return { t: "rapor", s: 1, marka: (({ ad, instagram, whatsapp, eposta }) => ({ ad, instagram, whatsapp, eposta }))(marka()), y: m.yorumlar,
+  const yy = Object.keys(m.yillik || {}).map(Number).filter(x => x <= new Date().getFullYear() + 1).sort().pop();
+  const yl = yy ? { yil: yy, y: (({ giris, tema, odak, duygu, kariyer, oneriler, kapanis }) => ({ giris, tema, odak, duygu, kariyer, oneriler, kapanis }))(m.yillik[yy].yorumlar || {}) } : null;
+  return { t: "rapor", s: 1, marka: (({ ad, instagram, whatsapp, eposta }) => ({ ad, instagram, whatsapp, eposta }))(marka()), yl,
+    y: { ...m.yorumlar, final: (m.yorumlar.final || "").trim() || Yorum.finalTaslak(h, m.yorumlar, Yorum.notlarBirlesik(m.yorumlar, m.notlar)) },
     h: { kisi: (({ ad, tarih, saat, yer, paket, rapor_tarihi }) => ({ ad, tarih, saat, yer, paket, rapor_tarihi }))(h.kisi),
       noktalar: h.noktalar.map(({ anahtar, ad, sembol, boylam, burc, burc_sembol, derece, retro, ev }) => ({ anahtar, ad, sembol, boylam, burc, burc_sembol, derece, retro, ev })),
       evler: h.evler, acilar: h.acilar.map(({ a, b, a_sembol, b_sembol, aci, aci_sembol, tur }) => ({ a, b, a_sembol, b_sembol, aci, aci_sembol, tur })),
@@ -278,8 +282,9 @@ function sinastriEkrani(id, sekme) {
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px"><h1>${e(v.a_kisi.ad)} & ${e(v.b_kisi.ad)}</h1>
       ${a && b ? `<button class="btn k" onclick="sinastriOlustur('${e(v.a)}','${e(v.b)}')">↻ Yeniden hesapla</button>` : ""}
       <button class="btn k tehlike" onclick="if(confirm('Sinastri silinsin mi?')){sinastriSil('${e(id)}');git('#sinastri')}">Sil</button></div>
-    <div class="sekmeler">${[["genel", "Uyum"], ["yorum", "Yorumlar"], ["rapor", "Rapor"]].map(([s, l]) => `<button class="${s === sekme ? "on" : ""}" onclick="location.hash='#s/${e(id)}/${s}'">${l}</button>`).join("")}</div><div id="ic"></div>`;
+    <div class="sekmeler">${[["genel", "Uyum"], ["kompozit", "Kompozit"], ["yorum", "Yorumlar"], ["rapor", "Rapor"]].map(([s, l]) => `<button class="${s === sekme ? "on" : ""}" onclick="location.hash='#s/${e(id)}/${s}'">${l}</button>`).join("")}</div><div id="ic"></div>`;
   if (sekme === "yorum") return sinastriYorum(id);
+  if (sekme === "kompozit") return kompozitEkrani(id);
   if (sekme === "rapor") { $("#ic").innerHTML = `<div class="card"><h3 style="margin-bottom:12px">İlişki uyumu raporu (PDF)</h3>${a && b ? raporIslemHtml("sinastri", id) : `<div class="uyari">Danışanlardan biri bu cihazda yok; rapor oluşturulamaz.</div>`}</div>`; return; }
   $("#ic").innerHTML = `<div class="grid g2"><div class="card" style="text-align:center"><div class="durum">Genel uyum</div><div class="serif" style="font-size:64px;color:var(--gold)">${v.genel}</div>
       ${Object.values(v.puan).map(p => `<div class="row" style="text-align:left"><span>${e(p.ad)}</span><span style="color:var(--gold)">${p.puan}</span></div><div class="bar"><i style="width:${p.puan}%"></i></div>`).join("")}</div>
@@ -312,16 +317,30 @@ const basvuruAyar = () => jOku(BASVURU, null);
 function appsScriptKodu(anahtar) {
   return `// Doğum Haritası başvuru kutusu — başvurular ŞİFRELİ gelir, bu tablo içerikleri okuyamaz.
 const ANAHTAR = "${anahtar}";
+const PR = PropertiesService.getScriptProperties();
+const liste = ad => JSON.parse(PR.getProperty(ad) || "[]");
 function doPost(e) {
-  const v = (e.postData && e.postData.contents) || "";
+  const ham = (e.postData && e.postData.contents) || "";
+  if (ham.charAt(0) === "{") {  // danışman: randevu saatlerini yayınla
+    const d = JSON.parse(ham);
+    if (d.anahtar !== ANAHTAR || d.islem !== "saatler") return yanit({ ok: false });
+    PR.setProperty("saatler", JSON.stringify((d.saatler || []).slice(0, 200)));
+    return yanit({ ok: true });
+  }
+  const satir = ham.split("\\n"), v = satir[0], saat = /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$/.test(satir[1] || "") ? satir[1] : "";
   if (v.length > 30000 || v.indexOf("e1.") !== 0) return yanit({ ok: false });
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
   if (sh.getLastRow() > 3000) return yanit({ ok: false });
-  sh.appendRow([new Date().toISOString(), Utilities.getUuid(), v, ""]);
+  sh.appendRow([new Date().toISOString(), Utilities.getUuid(), v, "", saat]);
+  if (saat) { const a = liste("alinan"); a.push(saat); PR.setProperty("alinan", JSON.stringify(a.slice(-500))); }
   return yanit({ ok: true });
 }
 function doGet(e) {
   const p = e.parameter || {};
+  if (p.saatler) {  // herkese açık: yalnızca boş görüşme saatleri (kişisel veri yok)
+    const alinan = liste("alinan"), simdi = Utilities.formatDate(new Date(), "Europe/Istanbul", "yyyy-MM-dd HH:mm");
+    return yanit(liste("saatler").filter(s => s > simdi && alinan.indexOf(s) < 0));
+  }
   if (p.anahtar !== ANAHTAR) return yanit({ hata: "yetki yok" });
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
   const n = sh.getLastRow(), rows = n ? sh.getRange(1, 1, n, 4).getValues() : [];
@@ -419,7 +438,8 @@ async function basvuruEkle(i) {
   if (musteri(r.id) && !confirm(`${x.ad} zaten kayıtlı. Yine de iletişim bilgileri güncellensin mi?`)) return;
   const eski = musteri(r.id) || {};
   kaydet({ ...eski, id: r.id, harita: eski.harita || r.harita, yorumlar: eski.yorumlar || r.yorumlar, olusturma: eski.olusturma || new Date().toISOString(),
-    takip: { ...(eski.takip || { odeme: "bekliyor", durum: "basvuru", gecmis: [], arsiv: false, ucret: "", gorusme: "" }), telefon: x.telefon || "", eposta: x.eposta || "", instagram: x.instagram || "", kaynak: "Online form" },
+    takip: { ...(eski.takip || { odeme: "bekliyor", durum: "basvuru", gecmis: [], arsiv: false, ucret: "", gorusme: "" }), telefon: x.telefon || "", eposta: x.eposta || "", instagram: x.instagram || "", kaynak: "Online form",
+      ...(x.randevu ? { gorusme: x.randevu.replace(" ", "T"), durum: "gorusme_planlandi" } : {}) },
     notlar: (eski.notlar ? eski.notlar + "\n\n" : "") + (x.konu ? `Başvuruda merak ettiği: ${x.konu}` : "") });
   await basvuruIsle(window._bv[i].id);
   tost("Danışan eklendi"); git(`#m/${r.id}`);

@@ -2,7 +2,7 @@
 "use strict";
 
 /* =================== HAZIR MESAJLAR =================== */
-const MESAJ_SIRA = ["gorusme", "rapor", "odeme", "dogumgunu", "yillik", "transit"];
+const MESAJ_SIRA = ["gorusme", "rapor", "odeme", "odeme_link", "memnuniyet", "dogumgunu", "yillik", "tekrar", "transit"];
 const mesajVarsayilan = () => Yorum.V.DERIN.MESAJ_VARSAYILAN;
 function mesajSablon(k) { const o = (marka().mesajlar || {})[k]; return (o && o.trim()) || mesajVarsayilan()[k][1]; }
 function mesajDoldur(k, ad, ek = {}) {
@@ -30,11 +30,12 @@ function mesajButonlari(m) {
   const list = [];
   if (t.gorusme) list.push(b("gorusme", { tarih: gorusmeMetni(t.gorusme) }));
   list.push(b("rapor"));
-  if (t.odeme === "bekliyor") list.push(b("odeme"));
+  if (t.odeme === "bekliyor") { list.push(b("odeme")); list.push(`<button class="btn k" onclick="odemeLinkiGonder('${e(m.id)}')">💳 Ödeme linki</button>`); }
+  if (["rapor_gonderildi", "tamamlandi"].includes(t.durum)) list.push(`<button class="btn k" onclick="geriBildirimIste('${e(m.id)}')">⭐ Geri bildirim iste</button>`);
   if (dg && dg.gun <= 30) list.push(b(dg.gun <= 1 ? "dogumgunu" : "yillik"));
   else list.push(b("yillik"));
   return `<div style="margin-top:16px"><div class="durum" style="margin-bottom:6px">💬 Hazır mesajlar ${telNormal(t.telefon) ? "(WhatsApp'ta açılır)" : "(telefon kayıtlı değil: mesaj kopyalanır)"} · <a href="#ayarlar">metinleri düzenle</a></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${list.join("")}</div></div>`;
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${list.join("")}</div></div>${geriBildirimHtml(m)}`;
 }
 function mesajKart() {
   const V = mesajVarsayilan(), kayit = marka().mesajlar || {};
@@ -85,7 +86,8 @@ function bugunEk() {
     ${satirlar.length ? satirlar.join("") : '<div class="durum">Önümüzdeki 45 günde ev değiştiren yavaş gezegen yok.</div>'}</div>`);
   ANA.querySelector("h1").insertAdjacentHTML("afterend", `<div class="bilgi" style="margin-top:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center">
     <span>Bu ay tahsilat: <b>${tl(o.buAy)}</b></span><span>Bekleyen: <b>${tl(o.bekleyen)}</b>${o.sayi ? ` (${o.sayi} kişi)` : ""}</span>
-    <span class="sp" style="flex:1"></span><a class="btn k" href="#israpor">📊 İş raporu</a><a class="btn k" href="#saat">🕰 Saat bulucu</a><a class="btn k" href="#kutuphane">✍️ Kütüphanem</a></div>`);
+    <span class="sp" style="flex:1"></span><a class="btn k" href="#israpor">📊 İş raporu</a><a class="btn k" href="#saat">🕰 Saat bulucu</a><a class="btn k" href="#kutuphane">✍️ Kütüphanem</a><a class="btn k" href="#soru">❓ Soru haritası</a><a class="btn k" href="#icerik">📣 İçerik</a><a class="btn k" href="#hediye">🎁 Hediye</a></div>`);
+  bugunEk2();
 }
 
 /* =================== İŞ RAPORU =================== */
@@ -131,6 +133,7 @@ function isRaporuEkrani() {
     <div class="grid g2" style="margin-top:14px"><div class="card"><h3 style="margin-bottom:10px">Paketler</h3>${cubuk(r.paket, k => PAKET_AD[k] || k)}</div>
       <div class="card"><h3 style="margin-bottom:10px">Danışanlar nereden geliyor?</h3>${cubuk(r.kaynak)}</div></div>
     <div style="margin-top:14px"><button class="btn" onclick="isRaporuCsv()">⬇ Excel'e aktar (CSV)</button></div>`;
+  isRaporuEk();
 }
 function isRaporuCsv() {
   const r = isRaporuVeri().satirlar; if (!r.length) return tost("Danışan yok");

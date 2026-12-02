@@ -265,5 +265,25 @@
     }
     return out;
   }
-  G.Astro = { progresyon, yavasTablo, evGirisleri, boylamMs, zaman, norm, TRANSIT_GEZ, BURCLAR, BURC_SEMBOL, ELEMENT, NITELIK, ACILAR, EV_ALANLARI, harita_hesapla, aci_listesi, transitler, derece_str, aci_farki, burc_index, ev_bul };
+  // ---- herhangi bir UTC anın haritası (soru haritası, aylık harita) ----
+  function haritaUtc(ms, enlem, boylam, tz) {
+    const ofs = tzOfsetDk(ms, tz), d = new Date(ms + ofs * 60000);
+    return harita_hesapla({ y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }, [d.getUTCHours(), d.getUTCMinutes()], enlem, boylam, tz);
+  }
+  // ---- Ay dönüşü: Ay'ın doğum konumuna döndüğü ilk an (basMs'ten sonra) ----
+  function ayDonusu(natalAy, basMs) {
+    const f = ms => ((boylamMs("Moon", ms) - natalAy + 540) % 360) - 180;
+    let a = basMs, fa = f(a);
+    for (let i = 0; i < 140; i++) {
+      const b = a + 6 * 3600000, fb = f(b);
+      if (fa < 0 && fb >= 0 && fb - fa < 90) {
+        let x = a, y = b;
+        for (let k = 0; k < 30; k++) { const m = (x + y) / 2; if (f(m) < 0) x = m; else y = m; }
+        return y;
+      }
+      a = b; fa = fb;
+    }
+    return null;
+  }
+  G.Astro = { haritaUtc, ayDonusu, progresyon, yavasTablo, evGirisleri, boylamMs, zaman, norm, TRANSIT_GEZ, BURCLAR, BURC_SEMBOL, ELEMENT, NITELIK, ACILAR, EV_ALANLARI, harita_hesapla, aci_listesi, transitler, derece_str, aci_farki, burc_index, ev_bul };
 })(typeof window !== "undefined" ? window : globalThis);

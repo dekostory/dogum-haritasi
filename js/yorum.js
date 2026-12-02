@@ -63,18 +63,27 @@
       if (birinci.length) T.yukselen += ` 1. evdeki ${birinci.join(", ")} dış duruşuna ayrıca belirgin bir renk katıyor.`;
     } else T.yukselen = "Doğum saati bilinmediği için Yükselen burç hesaplanamadı. Saat öğrenildiğinde bu bölüm tamamlanabilir.";
 
+    const DE = { merkur: "de", venus: "de", mars: "da" }, IFADE_DE = { merkur: "da", venus: "de", mars: "da" };
+    const gBurc = new Set(), gEv = new Set();  // aynı burç/ev cümlesi ikinci kez yazılmasın
     for (const k of ["merkur", "venus", "mars"]) {
       const n = _n(h, k); b = B[n.burc];
-      T[k] = `${V.GEZ_AD[k]} ${b.loc}: ${V.GEZ_IFADE[k]} ${b.sifat} bir karakter taşıyor. Bu alanda ${b.isik} senin doğal gücün.`
-        + (n.ev ? `\n\n${V.IYELIK[k]}${_ev(n)}` : "")
-        + (n.retro ? " Gezegenin geri hareketli olması, bu enerjiyi daha içe dönük ve yeniden değerlendirici biçimde yaşadığını gösterir." : "")
-        + ` Dikkat edilecek nokta: ${b.golge}.`;
+      let t = gBurc.has(n.burc) ? `${V.GEZ_AD[k]} ${DE[k]} ${b.loc}: ${V.GEZ_IFADE[k]} ${IFADE_DE[k]} aynı tonu taşıyor.`
+        : `${V.GEZ_AD[k]} ${b.loc}: ${V.GEZ_IFADE[k]} ${b.sifat} bir karakter taşıyor. Bu alanda ${b.isik} senin doğal gücün.`;
+      if (n.ev) t += gEv.has(n.ev) ? `\n\n${V.IYELIK[k]} ${n.ev}. evde olması da aynı alanı güçlendiriyor.` : `\n\n${V.IYELIK[k]}${_ev(n)}`;
+      if (n.retro) t += " Gezegenin geri hareketli olması, bu enerjiyi daha içe dönük ve yeniden değerlendirici biçimde yaşadığını gösterir.";
+      if (!gBurc.has(n.burc)) t += ` Dikkat edilecek nokta: ${b.golge}.`;
+      gBurc.add(n.burc); gEv.add(n.ev == null ? null : n.ev);
+      T[k] = t;
     }
+    const dBurc = new Set(), dEv = new Set(); let retroIlk = true;
     for (const k of ["jupiter", "saturn", "uranus", "neptun", "pluton"]) {
       const n = _n(h, k); b = B[n.burc];
-      T[k] = `${V.GEZ_AD[k]} ${b.loc}` + (n.ev ? `, ${n.ev}. evde.` : ".") + ` ${V.GEZ_TEMA[k]} `
-        + (n.ev ? `en çok ${EVm(n.ev)} alanında karşına çıkar.` : "hayatında önemli bir tema.")
-        + ` Bu enerjiyi ${b.yaklasim} bir tarzla yaşarsın.` + (n.retro ? " (Geri hareketli: içsel bir süreç olarak işler.)" : "");
+      let t = `${V.GEZ_AD[k]} ${b.loc}` + (n.ev ? `, ${n.ev}. evde.` : ".") + ` ${V.GEZ_TEMA[k]} `;
+      t += n.ev ? (dEv.has(n.ev) ? "yine aynı alanda karşına çıkar." : `en çok ${EVm(n.ev)} alanında karşına çıkar.`) : "hayatında önemli bir tema.";
+      if (!dBurc.has(n.burc)) t += ` Bu enerjiyi ${b.yaklasim} bir tarzla yaşarsın.`;
+      if (n.retro) { t += retroIlk ? " (Geri hareketli: içsel bir süreç olarak işler.)" : " (Geri hareketli.)"; retroIlk = false; }
+      dBurc.add(n.burc); dEv.add(n.ev == null ? null : n.ev);
+      T[k] = t;
     }
 
     let t = `Haritanda ${kucuk(b_ad)} ${baskinlar.length > 1 ? "elementleri" : "elementi"} (${mx}) baskın: ${b_ifade} senin doğal gücün.`;
